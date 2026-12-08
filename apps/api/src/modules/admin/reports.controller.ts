@@ -22,6 +22,8 @@ const parseDay = (s: string): Date => {
   if (dt.getFullYear() !== y || dt.getMonth() !== m! - 1 || dt.getDate() !== d) throw new BadRequestException({ code: 'DATE_INVALID', message: `${s} is not a real date` });
   return dt;
 };
+// Days are bucketed in the API process's time zone (APP_TIMEZONE) in SQL too, so the database session's own TimeZone setting cannot shift a scan onto another day.
+const serverTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** [start, endExclusive) in server-local time, validated and bounded. */
@@ -56,7 +58,7 @@ export class ReportsController {
     const r = resolveRange(q);
     const where = { occurredAt: { gte: r.start, lt: r.end } };
     const [byDay, byService, byReason, byMethod, readers, total] = await Promise.all([
-      this.prisma.$queryRaw<{ d: Date; decision: string; c: number }[]>`SELECT date_trunc('day', occurred_at) AS d, decision::text AS decision, count(*)::int AS c FROM access_logs WHERE occurred_at >= ${r.start} AND occurred_at < ${r.end} GROUP BY 1, 2 ORDER BY 1`,
+      this.prisma.$queryRaw<{ d: string; decision: string; c: number }[]>`SELECT to_char(occurred_at AT TIME ZONE ${serverTimeZone()}, 'YYYY-MM-DD') AS d, decision::text AS decision, count(*)::int AS c FROM access_logs WHERE occurred_at >= ${r.start} AND occurred_at < ${r.end} GROUP BY 1, 2 ORDER BY 1`,
       this.prisma.accessLog.groupBy({ by: ['serviceId', 'decision'], where, _count: true }),
       this.prisma.accessLog.groupBy({ by: ['reasonCode'], where: { ...where, decision: 'DENY' }, _count: true, orderBy: { _count: { reasonCode: 'desc' } }, take: 10 }),
       this.prisma.accessLog.groupBy({ by: ['authMethod'], where, _count: true }),
@@ -68,7 +70,7 @@ export class ReportsController {
 
     const days = new Map<string, { date: string; grants: number; denies: number }>();
     for (let t = r.start.getTime(); t < r.end.getTime(); ) { const d = new Date(t); days.set(dayKey(d), { date: dayKey(d), grants: 0, denies: 0 }); t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
-    for (const row of byDay) { const e = days.get(dayKey(row.d)); if (e) { if (row.decision === 'GRANT') e.grants += row.c; else e.denies += row.c; } }
+    for (const row of byDay) { const e = days.get(row.d); if (e) { if (row.decision === 'GRANT') e.grants += row.c; else e.denies += row.c; } }
 
     const tally = <K extends string>(rows: { decision: string; _count: number }[], key: (x: any) => K | null) => {
       const m = new Map<K, { grants: number; denies: number }>();

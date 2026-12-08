@@ -68,3 +68,57 @@ jobs:
           path: |
             e2e/.results
             docs/evidence/screenshots
+
+  # ── Continuous deployment ──────────────────────────────────────────────────────────────────────
+  # Runs only for pushes to main, and only after both test jobs pass. Needs two repository secrets:
+  #   SUPABASE_DIRECT_URL  the Supabase session-pooler URL (port 5432) used for migrations
+  #   VERCEL_TOKEN         a Vercel access token for the team that owns the four kiu-uscas projects
+  # Vercel's own Git builds are switched off in each apps/*/vercel.json, so this is the only deploy path.
+  migrate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, e2e]
+    runs-on: ubuntu-latest
+    concurrency: { group: production-migrate, cancel-in-progress: false }
+    env:
+      DATABASE_URL: ${{ secrets.SUPABASE_DIRECT_URL }}
+      DIRECT_URL: ${{ secrets.SUPABASE_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm db:deploy
+      - run: pnpm turbo run build --filter=@kiu/api
+      # Idempotent: adds roles, permissions and services new code needs; never overwrites a published rule or creates people.
+      - run: node apps/api/dist/seed/bootstrap.js
+
+  deploy:
+    needs: migrate
+    runs-on: ubuntu-latest
+    concurrency: { group: production-deploy-${{ matrix.app }}, cancel-in-progress: false }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: api, project: prj_h1BI9G0K0rYRzCKewXsqnck8Xf1m }
+          - { app: admin, project: prj_5y5CWSHkTpV9zQEUN4s4oCqTGuYo }
+          - { app: wallet, project: prj_zp6rUHw74R0EPKPcGCCPRJ7FxDLo }
+          - { app: reader, project: prj_Bmttg84lF15HVIG1e02rh3xbLbGa }
+    env:
+      VERCEL_ORG_ID: team_DfF3NsRlZ1MchsWf4UzHNCyM
+      VERCEL_PROJECT_ID: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global vercel@60.1.3
+      # Built here (plenty of memory) and uploaded prebuilt; each project's Root Directory selects its app.
+      - run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+      - run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+      - run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}

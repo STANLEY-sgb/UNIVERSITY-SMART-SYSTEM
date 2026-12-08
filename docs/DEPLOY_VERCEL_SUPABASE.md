@@ -141,7 +141,31 @@ will be forced to enrol an authenticator app before anything else, same as the D
   domain) — if you see "Authentication required" right after a successful login, the most likely
   cause is the `/api/*` rewrite destination still pointing at the wrong API project URL (step 3).
 
-## 8. Files
+## 8. Continuous deployment (push to `main` → live)
+
+`.github/workflows/ci.yml` is the only deploy path. On every push to `main`:
+
+1. `test` (unit + API e2e on PostgreSQL) and `e2e` (Playwright) must both pass.
+2. `migrate` applies new `prisma/migrations` to Supabase and runs `bootstrap.js`, which is idempotent: it adds
+   roles, permissions and services that new code needs, never overwrites a published rule and never creates people.
+3. `deploy` builds each of the four apps on the GitHub runner (`vercel build --prod`) and uploads the result
+   (`vercel deploy --prebuilt --prod`). Vercel's own Git builds are off (`"git": { "deploymentEnabled": false }` in
+   each `vercel.json`), so a failing test can never reach production, and builds no longer run out of memory on
+   Vercel's build machines.
+
+Repository secrets (GitHub → Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `SUPABASE_DIRECT_URL` | Supabase session-pooler URL, port 5432, `?sslmode=require` (`DIRECT_URL` in `deploy/.env.vercel.local`) |
+| `VERCEL_TOKEN` | A token from vercel.com/account/tokens, scoped to the team that owns the `kiu-uscas-*` projects |
+
+The API function is pinned to `dub1` (Dublin) in `apps/api/vercel.json`, next to the Supabase project in eu-west-1.
+Every request makes several database round trips, so a function in the default US region would add roughly
+80 ms per round trip. Set `APP_TIMEZONE=Africa/Kampala` on the API project: Vercel runs in UTC, but lecture and meal
+windows, opening hours and report days are campus wall-clock times.
+
+## 9. Files
 
 `apps/api/vercel.json`, `apps/api/api/[...path].js`, `apps/api/src/serverless.ts` ·
 `apps/admin/vercel.json`, `apps/admin/.env.vercel` · `apps/student-portal/vercel.json`,

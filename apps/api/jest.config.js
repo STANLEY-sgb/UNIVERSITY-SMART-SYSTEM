@@ -3,6 +3,8 @@ const tsJest = ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json', diagnostics: {
 
 module.exports = {
   testTimeout: 60000,
+  // On GitHub Actions each failure also becomes a check annotation, readable without downloading the job log.
+  reporters: process.env.GITHUB_ACTIONS ? ['default', 'github-actions'] : ['default'],
   projects: [
     {
       displayName: 'unit',
