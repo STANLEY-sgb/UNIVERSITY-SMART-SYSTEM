@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { generateQrKeyPair, signQr } from '@kiu/vcard';
 import { Harness, startHarness } from './harness';
 import { seedDemo } from '../seed/demo';
-import { ReaderCreds, adminToken, makeCard, makeExam, makeStudent, openMealsAllDay, provisionReader, signedPost, verify } from './access-fixtures';
+import { ReaderCreds, adminToken, makeCard, makeExam, makeStudent, openMealsAllDay, provisionReader, signedPost, staffToken, verify } from './access-fixtures';
 
 describe('access verification pipeline (e2e, real PostgreSQL, real crypto)', () => {
   let h: Harness;
@@ -298,6 +298,22 @@ describe('access verification pipeline (e2e, real PostgreSQL, real crypto)', () 
     it('denies students without a meal plan', async () => {
       const c = await makeCard(h.prisma, (await makeStudent(h.prisma, { meal: false })).id);
       expect((await verify(h, cafe, c.qr()).expect(200)).body.reason_code).toBe('NO_MEAL_PLAN');
+    });
+
+    it('Finance can switch on the meal plan and hostel fees, and the next cafeteria scan is granted', async () => {
+      const s = await makeStudent(h.prisma, { meal: false });
+      const c = await makeCard(h.prisma, s.id);
+      expect((await verify(h, cafe, c.qr()).expect(200)).body.reason_code).toBe('NO_MEAL_PLAN');
+      const finance = await staffToken(h, 'FINANCE_OFFICER');
+      const res = await h.http().patch(`/api/v1/finance/students/${s.regNo}`).set('Authorization', `Bearer ${finance}`)
+        .send({ mealPlanActive: true, hostelFeesPaid: true, reason: 'Meal plan and hostel fees paid at the bursary' }).expect(200);
+      expect(res.body).toMatchObject({ mealPlanActive: true, hostelFeesPaid: true });
+      expect((await verify(h, cafe, c.qr()).expect(200)).body.decision).toBe('GRANT');
+      const audit = await h.prisma.auditTrail.findFirstOrThrow({ where: { action: 'finance.status_update' }, orderBy: { seq: 'desc' } });
+      expect(audit.before).toMatchObject({ mealPlanActive: false });
+      expect(audit.after).toMatchObject({ mealPlanActive: true, hostelFeesPaid: true });
+      const list = await h.http().get(`/api/v1/finance/students?q=${s.regNo}`).set('Authorization', `Bearer ${finance}`).expect(200);
+      expect(list.body.data[0]).toMatchObject({ regNo: s.regNo, mealPlanActive: true, hostelFeesPaid: true });
     });
 
     it('fails closed when a service has no published rule', async () => {

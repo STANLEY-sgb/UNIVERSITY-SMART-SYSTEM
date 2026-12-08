@@ -16,6 +16,7 @@ const PAGES: [route: string, heading: string][] = [
 
 test.describe('admin console: responsive layout and accessibility', () => {
   test('every page at six widths: no overflow, 44 px targets; axe WCAG A/AA at the extremes', async ({ page }) => {
+    test.setTimeout(300_000); // 20 pages x 6 widths, plus 40 axe scans
     await page.setViewportSize({ width: 1280, height: 900 });
     await adminUiLogin(page);
     for (const w of WIDTHS) {

@@ -128,7 +128,7 @@ function ActiveCard({ me, card }: { me: Me; card: NonNullable<MyCard['current']>
           <span>Valid to {new Date(card.expiresAt).toLocaleDateString()}</span>
         </div>
         <div className="kiu-row"><ShieldCheck size={16} aria-hidden /><span>Secure rotating credential</span></div>
-        <p style={{ fontSize: '.8rem', margin: 0, color: '#F3DDFB' }}>Prototype card. Fictional data. Not an official KIU document.</p>
+        <p style={{ fontSize: '.8rem', margin: 0, color: '#DBE6FF' }}>Prototype card. Fictional data. Not an official KIU document.</p>
       </div>
 
       <Card className="kiu-stack" style={{ textAlign: 'center' }}>

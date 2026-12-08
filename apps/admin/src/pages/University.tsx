@@ -5,11 +5,13 @@ import { can, type Me } from '../lib/auth';
 import { fmt, qs, useApi, type Paged } from '../lib/hooks';
 import { PageHeader, errText } from '../components/Common';
 
-interface FinanceRow { id: string; regNo: string; fullName: string; programme: string; feesPaidPercent: number; examCleared: boolean; updatedAt: string }
+interface FinanceRow { id: string; regNo: string; fullName: string; programme: string; feesPaidPercent: number; examCleared: boolean; hostelFeesPaid: boolean; mealPlanActive: boolean; updatedAt: string }
 
 function FinanceModal({ row, onClose, onSaved }: { row: FinanceRow; onClose: () => void; onSaved: () => void }) {
   const [fees, setFees] = useState(String(row.feesPaidPercent));
   const [cleared, setCleared] = useState(row.examCleared);
+  const [hostel, setHostel] = useState(row.hostelFeesPaid);
+  const [meals, setMeals] = useState(row.mealPlanActive);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -18,7 +20,7 @@ function FinanceModal({ row, onClose, onSaved }: { row: FinanceRow; onClose: () 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
-      await api('PATCH', `/finance/students/${encodeURIComponent(row.regNo)}`, { feesPaidPercent: feesNum, examCleared: cleared, reason: reason.trim() });
+      await api('PATCH', `/finance/students/${encodeURIComponent(row.regNo)}`, { feesPaidPercent: feesNum, examCleared: cleared, hostelFeesPaid: hostel, mealPlanActive: meals, reason: reason.trim() });
       onSaved(); onClose();
     } catch (x) { setErr(errText(x)); setBusy(false); }
   };
@@ -29,6 +31,12 @@ function FinanceModal({ row, onClose, onSaved }: { row: FinanceRow; onClose: () 
         <Field id="fees" label="Fees paid (%)" inputMode="decimal" value={fees} onChange={(e) => setFees(e.target.value)} error={fees && !feesOk ? 'Enter a number from 0 to 100' : null} />
         <label className="kiu-row" style={{ minHeight: 44, alignItems: 'center' }}>
           <input type="checkbox" checked={cleared} onChange={(e) => setCleared(e.target.checked)} data-testid="cleared-toggle" /> Cleared for examinations
+        </label>
+        <label className="kiu-row" style={{ minHeight: 44, alignItems: 'center' }}>
+          <input type="checkbox" checked={hostel} onChange={(e) => setHostel(e.target.checked)} data-testid="hostel-fees-toggle" /> Hostel fees paid (needed to enter an allocated hostel)
+        </label>
+        <label className="kiu-row" style={{ minHeight: 44, alignItems: 'center' }}>
+          <input type="checkbox" checked={meals} onChange={(e) => setMeals(e.target.checked)} data-testid="meal-plan-toggle" /> Meal plan active (needed at the cafeteria)
         </label>
         <TextArea id="reason" label="Reason (recorded in the audit trail, 5+ characters)" value={reason} onChange={(e) => setReason(e.target.value)} />
         {err && <Banner tone="deny">{err}</Banner>}
@@ -70,7 +78,13 @@ export function Finance({ me }: { me: Me }) {
               { key: 'fullName', header: 'Name', render: (r) => r.fullName },
               { key: 'programme', header: 'Programme', render: (r) => r.programme },
               { key: 'fees', header: 'Fees paid', render: (r) => `${r.feesPaidPercent}%` },
-              { key: 'cleared', header: 'Exam clearance', render: (r) => <StatusChip tone={r.examCleared ? 'grant' : 'deny'}>{r.examCleared ? 'Cleared' : 'Not cleared'}</StatusChip> },
+              { key: 'clearances', header: 'Clearances', render: (r) => (
+                <div className="kiu-row" style={{ gap: 4, justifyContent: 'inherit' }}>
+                  <StatusChip tone={r.examCleared ? 'grant' : 'deny'}>{r.examCleared ? 'Exam: Cleared' : 'Exam: Not cleared'}</StatusChip>
+                  <StatusChip tone={r.hostelFeesPaid ? 'grant' : 'warn'}>{r.hostelFeesPaid ? 'Hostel: Paid' : 'Hostel: Unpaid'}</StatusChip>
+                  <StatusChip tone={r.mealPlanActive ? 'grant' : 'warn'}>{r.mealPlanActive ? 'Meals: Active' : 'Meals: None'}</StatusChip>
+                </div>
+              ) },
               { key: 'updatedAt', header: 'Updated', render: (r) => fmt(r.updatedAt) },
               { key: 'actions', header: 'Actions', render: (r) => canEdit ? <Button variant="secondary" onClick={() => setEdit(r)} data-testid={`finance-edit-${r.regNo}`}>Update</Button> : null },
             ]} />

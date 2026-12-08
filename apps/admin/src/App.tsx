@@ -60,7 +60,10 @@ export function App() {
     <div className="kiu-shell">
       <aside className="kiu-side" data-open={menu} aria-label="Sidebar">
         <div className="kiu-row" style={{ justifyContent: 'space-between', padding: '6px 12px 14px' }}>
-          <strong style={{ fontFamily: 'var(--font-head)', fontSize: '1.15rem', color: 'var(--yellow)' }}>KIU Admin</strong>
+          <div className="kiu-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+            <span aria-hidden style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 9, background: 'var(--gold)', color: 'var(--ink)', fontWeight: 700, fontSize: '.85rem' }}>KIU</span>
+            <span style={{ display: 'grid', lineHeight: 1.2 }}><strong style={{ fontSize: '1rem' }}>KIU Admin</strong><span style={{ fontSize: '.75rem', color: '#9FB0D0' }}>Smart Card Console</span></span>
+          </div>
           <button type="button" className="kiu-iconbtn kiu-menu-btn" aria-label="Close menu" onClick={() => setMenu(false)}><X size={20} aria-hidden /></button>
         </div>
         <nav aria-label="Primary">
@@ -70,8 +73,14 @@ export function App() {
       <div>
         <header className="kiu-top">
           <button type="button" className="kiu-iconbtn kiu-menu-btn" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(true)} data-testid="menu-btn"><Menu size={20} aria-hidden /></button>
-          <span className="muted" data-testid="whoami" style={{ marginLeft: 'auto' }}>{me.displayName} · {me.roles.join(', ')}</span>
-          <Button variant="secondary" data-testid="signout" onClick={async () => { await api('POST', '/auth/logout', {}).catch(() => undefined); setMe(null); }}><LogOut size={16} aria-hidden /> Sign out</Button>
+          <div data-testid="whoami" className="kiu-row" style={{ marginLeft: 'auto', gap: 10, flexWrap: 'nowrap', minWidth: 0 }}>
+            <span aria-hidden style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, flex: 'none', borderRadius: '50%', background: 'var(--aqua)', color: 'var(--primary)', fontWeight: 700, fontSize: '.85rem' }}>{me.displayName.split(/s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>
+            <span className="kiu-hide-sm" style={{ display: 'grid', lineHeight: 1.25, minWidth: 0 }}>
+              <strong style={{ fontSize: '.9rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.displayName}</strong>
+              <span className="muted" style={{ fontSize: '.76rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.roles.map((r) => r.replace(/_/g, ' ').toLowerCase().replace(/w/g, (c) => c.toUpperCase())).join(', ')}</span>
+            </span>
+          </div>
+          <Button variant="secondary" aria-label="Sign out" data-testid="signout" onClick={async () => { await api('POST', '/auth/logout', {}).catch(() => undefined); setMe(null); }}><LogOut size={16} aria-hidden /><span className="kiu-hide-sm">Sign out</span></Button>
         </header>
         <main className="kiu-main" id="main">
           {current ? current.render(me)

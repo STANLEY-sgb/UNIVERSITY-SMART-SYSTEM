@@ -40,7 +40,7 @@ export function Overview() {
     <div className="kiu-stack">
       <PageHeader title="Overview"><span className="muted" data-testid="live-state" data-live={live} aria-live="polite">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'} · updated {new Date(s.generatedAt).toLocaleTimeString()}</span></PageHeader>
 
-      <div className="kiu-grid cols-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+      <div className="kiu-grid cols-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
         <Stat id="students" label="Active students" value={s.students.active} />
         <Stat id="cards-active" label="Active cards" value={s.cards.ACTIVE ?? 0} />
         <Stat id="cards-blocked" label="Blocked / lost cards" value={(s.cards.BLOCKED ?? 0) + (s.cards.LOST ?? 0)} />

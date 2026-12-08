@@ -4,7 +4,8 @@ import {
   student, walletLogin, walletToken,
 } from './helpers';
 
-test.describe.configure({ mode: 'serial' });
+// Some tests wait up to 40 s for the wallet QR to rotate (each code works once), so allow more than the default 90 s.
+test.describe.configure({ mode: 'serial', timeout: 150_000 });
 
 test.describe('university services through the console (real browser, real API)', () => {
   test('demo 3: Finance clears a student in the console and the student sees it straight away', async ({ page, request }) => {

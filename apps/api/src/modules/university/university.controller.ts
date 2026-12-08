@@ -14,6 +14,8 @@ class Reason { @ApiProperty() @IsString() @MinLength(5) @MaxLength(300) reason!:
 class FinanceUpdateDto extends Reason {
   @ApiPropertyOptional({ minimum: 0, maximum: 100 }) @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) feesPaidPercent?: number;
   @ApiPropertyOptional({ description: 'Examination clearance granted by Finance.' }) @IsOptional() @IsBoolean() examCleared?: boolean;
+  @ApiPropertyOptional({ description: 'Hostel fees settled (the HOSTEL rule requires it).' }) @IsOptional() @IsBoolean() hostelFeesPaid?: boolean;
+  @ApiPropertyOptional({ description: 'Paid-up meal plan (the CAFETERIA rule requires it).' }) @IsOptional() @IsBoolean() mealPlanActive?: boolean;
 }
 class RegistrationDto extends Reason { @ApiProperty() @IsBoolean() semesterRegistered!: boolean }
 class FinesDto extends Reason { @ApiProperty({ minimum: 0 }) @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000) fineUgx!: number }
@@ -51,8 +53,8 @@ export class UniversityController {
     return { student, semester, status };
   }
 
-  private snapshot(s: { feesPaidPercent: Prisma.Decimal; examCleared: boolean; semesterRegistered: boolean; libraryOverdueItems: number; libraryFinesUgx: number }) {
-    return { feesPaidPercent: Number(s.feesPaidPercent), examCleared: s.examCleared, semesterRegistered: s.semesterRegistered, libraryOverdueItems: s.libraryOverdueItems, libraryFinesUgx: s.libraryFinesUgx };
+  private snapshot(s: { feesPaidPercent: Prisma.Decimal; examCleared: boolean; hostelFeesPaid: boolean; mealPlanActive: boolean; semesterRegistered: boolean; libraryOverdueItems: number; libraryFinesUgx: number }) {
+    return { feesPaidPercent: Number(s.feesPaidPercent), examCleared: s.examCleared, hostelFeesPaid: s.hostelFeesPaid, mealPlanActive: s.mealPlanActive, semesterRegistered: s.semesterRegistered, libraryOverdueItems: s.libraryOverdueItems, libraryFinesUgx: s.libraryFinesUgx };
   }
 
   /** Student-facing notice. Facts are read live by every decision, so there is no cache to invalidate. */
@@ -72,23 +74,24 @@ export class UniversityController {
       student: { deletedAt: null, ...(q.q ? { OR: [{ regNo: { contains: q.q, mode: 'insensitive' } }, { fullName: { contains: q.q, mode: 'insensitive' } }] } : {}) },
     };
     const [rows, total] = await this.prisma.$transaction([
-      this.prisma.studentStatus.findMany({ where, orderBy: { student: { regNo: 'asc' } }, skip: q.skip, take: q.pageSize, select: { feesPaidPercent: true, examCleared: true, updatedAt: true, student: { select: { id: true, regNo: true, fullName: true, programme: { select: { code: true } } } } } }),
+      this.prisma.studentStatus.findMany({ where, orderBy: { student: { regNo: 'asc' } }, skip: q.skip, take: q.pageSize, select: { feesPaidPercent: true, examCleared: true, hostelFeesPaid: true, mealPlanActive: true, updatedAt: true, student: { select: { id: true, regNo: true, fullName: true, programme: { select: { code: true } } } } } }),
       this.prisma.studentStatus.count({ where }),
     ]);
-    return paged(rows.map((r) => ({ id: r.student.id, regNo: r.student.regNo, fullName: r.student.fullName, programme: r.student.programme.code, feesPaidPercent: Number(r.feesPaidPercent), examCleared: r.examCleared, updatedAt: r.updatedAt })), total, q);
+    return paged(rows.map((r) => ({ id: r.student.id, regNo: r.student.regNo, fullName: r.student.fullName, programme: r.student.programme.code, feesPaidPercent: Number(r.feesPaidPercent), examCleared: r.examCleared, hostelFeesPaid: r.hostelFeesPaid, mealPlanActive: r.mealPlanActive, updatedAt: r.updatedAt })), total, q);
   }
 
   /** Finance records a payment-status change. The very next access decision uses it. */
   @RequirePermissions('finance.update')
   @Patch('finance/students/:regNo')
   async financeUpdate(@Param('regNo') regNo: string, @Body() dto: FinanceUpdateDto, @CurrentUser() u: AuthUser, @ReqMeta() meta: RequestMeta) {
-    if (dto.feesPaidPercent === undefined && dto.examCleared === undefined) throw new ConflictException({ code: 'NOTHING_TO_UPDATE', message: 'Provide feesPaidPercent and/or examCleared' });
+    if ([dto.feesPaidPercent, dto.examCleared, dto.hostelFeesPaid, dto.mealPlanActive].every((v) => v === undefined)) throw new ConflictException({ code: 'NOTHING_TO_UPDATE', message: 'Provide feesPaidPercent, examCleared, hostelFeesPaid and/or mealPlanActive' });
     const { student, status } = await this.currentFacts(regNo, true);
     const before = this.snapshot(status);
     return this.prisma.$transaction(async (tx) => {
       const next = await tx.studentStatus.update({
         where: { id: status.id },
-        data: { ...(dto.feesPaidPercent !== undefined ? { feesPaidPercent: dto.feesPaidPercent } : {}), ...(dto.examCleared !== undefined ? { examCleared: dto.examCleared } : {}), factsVersion: { increment: 1 }, updatedBy: u.id },
+        data: { ...(dto.feesPaidPercent !== undefined ? { feesPaidPercent: dto.feesPaidPercent } : {}), ...(dto.examCleared !== undefined ? { examCleared: dto.examCleared } : {}),
+          ...(dto.hostelFeesPaid !== undefined ? { hostelFeesPaid: dto.hostelFeesPaid } : {}), ...(dto.mealPlanActive !== undefined ? { mealPlanActive: dto.mealPlanActive } : {}), factsVersion: { increment: 1 }, updatedBy: u.id },
       });
       const after = this.snapshot(next);
       await this.audit.record({ actorId: u.id, action: 'finance.status_update', entityType: 'StudentStatus', entityId: status.id, before, after, reason: dto.reason, requestMeta: meta }, tx);

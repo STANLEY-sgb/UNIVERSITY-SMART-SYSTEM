@@ -30,7 +30,7 @@ export function DataTable<T extends { id?: string }>({ columns, rows, empty, tes
 
 export function Pager({ page, totalPages, total, onPage }: { page: number; totalPages: number; total: number; onPage: (p: number) => void }) {
   return (
-    <nav className="kiu-row" style={{ justifyContent: 'space-between', marginTop: 12 }} aria-label="Pagination">
+    <nav className="kiu-pager" aria-label="Pagination">
       <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
       <span className="muted" aria-live="polite">Page {page} of {totalPages} · {total} total</span>
       <Button variant="secondary" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>Next</Button>

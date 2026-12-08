@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
 import { fmt, qs, useApi, type Paged } from '../lib/hooks';
-import { PageHeader, SecretModal, errText } from '../components/Common';
+import { PageHeader, ReasonModal, SecretModal, errText } from '../components/Common';
 
 interface Row { id: string; regNo: string; fullName: string; yearOfStudy: number; accountStatus: string; programme: { code: string; name: string }; cards: { cardNumber: string; status: string }[] }
 interface Overview {
@@ -106,6 +106,8 @@ function StudentModal({ id, me, onClose }: { id: string; me: Me; onClose: () => 
   const [issued, setIssued] = useState<{ code: string; cardNumber: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [statusTo, setStatusTo] = useState<'ACTIVE' | 'SUSPENDED' | null>(null);
 
   if (issued) {
     return <SecretModal title="Card issued" onClose={() => { setIssued(null); reload(); }}
@@ -118,6 +120,20 @@ function StudentModal({ id, me, onClose }: { id: string; me: Me; onClose: () => 
     catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
   const hasActive = data?.cards?.some((c) => c.status === 'ACTIVE');
+  const registered = data?.facts?.semester_registered === true;
+  if (statusTo && data) {
+    const suspend = statusTo === 'SUSPENDED';
+    return <ReasonModal title={suspend ? 'Suspend student' : 'Reactivate student'} danger={suspend}
+      intro={<>{data.student.fullName} ({data.student.regNo}). {suspend ? 'Every scan is refused from the next one, and this cannot be overridden at a reader.' : 'Access returns at the next scan, subject to the usual rules.'}</>}
+      confirmLabel={suspend ? 'Suspend' : 'Reactivate'} onClose={() => { setStatusTo(null); reload(); }}
+      onConfirm={async (reason) => { await api('PATCH', `/students/${encodeURIComponent(data.student.regNo)}/status`, { accountStatus: statusTo, reason }); }} />;
+  }
+  if (registering && data) {
+    return <ReasonModal title={registered ? 'Withdraw semester registration' : 'Register for this semester'} danger={registered}
+      intro={<>{data.student.fullName} ({data.student.regNo}). Exams, lectures and labs require semester registration; the next scan uses the new value.</>}
+      confirmLabel={registered ? 'Withdraw registration' : 'Mark as registered'} onClose={() => { setRegistering(false); reload(); }}
+      onConfirm={async (reason) => { await api('PATCH', `/registry/students/${encodeURIComponent(data.student.regNo)}/registration`, { semesterRegistered: !registered, reason }); }} />;
+  }
 
   return (
     <Modal title={data ? data.student.fullName : 'Student'} onClose={onClose} wide>
@@ -126,7 +142,9 @@ function StudentModal({ id, me, onClose }: { id: string; me: Me; onClose: () => 
       {data && (
         <div className="kiu-stack" data-testid="student-detail">
           <div className="kiu-row"><span className="mono">{data.student.regNo}</span><StatusChip tone={STATUS_TONE[data.student.accountStatus as keyof typeof STATUS_TONE] ?? 'info'}>{data.student.accountStatus}</StatusChip>
-            <span>{data.student.programme.name} · Year {data.student.yearOfStudy}</span></div>
+            <span>{data.student.programme.name} · Year {data.student.yearOfStudy}</span>
+            {can(me, 'students.update') && <Button variant={data.student.accountStatus === 'ACTIVE' ? 'danger' : 'secondary'} style={{ marginLeft: 'auto' }} data-testid="toggle-student-status"
+              onClick={() => setStatusTo(data.student.accountStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')}>{data.student.accountStatus === 'ACTIVE' ? 'Suspend' : 'Reactivate'}</Button>}</div>
           <div className="kiu-grid cols-2">
             <Card flat className="kiu-stack">
               <h3>Enrolled course units</h3>
@@ -135,7 +153,10 @@ function StudentModal({ id, me, onClose }: { id: string; me: Me; onClose: () => 
             </Card>
             {data.facts ? (
               <Card flat className="kiu-stack" data-testid="facts">
-                <h3>Eligibility facts</h3>
+                <div className="kiu-row" style={{ justifyContent: 'space-between' }}>
+                  <h3 style={{ margin: 0 }}>Eligibility facts</h3>
+                  {can(me, 'registry.manage') && <Button variant="secondary" onClick={() => setRegistering(true)} data-testid="toggle-registration">{registered ? 'Withdraw registration' : 'Mark registered'}</Button>}
+                </div>
                 <dl className="kiu-grid" style={{ margin: 0, gridTemplateColumns: '1fr 1fr' }}>
                   {Object.entries(data.facts).filter(([k]) => k !== 'enrolled_course_units').map(([k, v]) => <div key={k}><dt className="muted mono">{k}</dt><dd style={{ margin: 0, fontWeight: 700 }}>{String(v)}</dd></div>)}
                 </dl>

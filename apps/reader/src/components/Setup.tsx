@@ -3,9 +3,12 @@ import { useState } from 'react';
 
 export interface SetupValues { baseUrl: string; readerId: string; keyId: string; secret: string }
 
+/** Deployed over HTTPS the reader app proxies /api to the API itself, so its own origin is the server; locally the API runs on :4000. */
+const defaultServer = () => (window.location.protocol === 'https:' ? window.location.origin : 'http://localhost:4000');
+
 /** One-time reader onboarding: the credentials come from Admin → Readers (shown once at provisioning). */
 export function Setup({ onConnect, error }: { onConnect: (v: SetupValues) => Promise<void>; error: string | null }) {
-  const [v, setV] = useState<SetupValues>({ baseUrl: 'http://localhost:4000', readerId: '', keyId: '', secret: '' });
+  const [v, setV] = useState<SetupValues>({ baseUrl: defaultServer(), readerId: '', keyId: '', secret: '' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof SetupValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value.trim() });
   const valid = /^https?:\/\//.test(v.baseUrl) && /^[0-9a-f-]{36}$/i.test(v.readerId) && v.keyId.length > 3 && v.secret.length >= 32;

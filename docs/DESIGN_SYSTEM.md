@@ -1,40 +1,41 @@
 # KIU-USCAS — UI Design System
 
-**Update 2026-11-16:** the page background is now the supplied geometric artwork (violet, magenta, plum, teal, aqua, cyan, lime, sun yellow; colours sampled from the image) drawn as two vector SVGs (`packages/ui/src/backdrop-portrait.svg` and `backdrop-landscape.svg`, chosen by aspect ratio). Content sits on a frosted near-white panel (88 % white, blurred) so body text never lies on the vivid colours; contrast is unit-tested against the panel over every artwork colour. Sidebar is plum with a sun-yellow active item, primary buttons are teal, tiles and avatars aqua, the student ID card a violet-to-plum gradient. Yellow is now an accent only, no longer a page background.
+**Update 2026-12-08: professional redesign.** The neo-brutalist style (thick black outlines, hard offset shadows, vivid artwork background, panels nested inside panels) read as busy and unprofessional, so the whole system was restyled as a calm university SaaS. Class names and component APIs did not change; only `packages/ui/src/tokens.css` and the admin shell were reworked. The artwork SVG backdrops were removed.
 
-Visual direction (original): the supplied yellow / black / pink / purple / green neo-brutalist mobile interface (**the screenshot itself is not in the repository** — tokens below come from the master prompts; re-validate against it and against any approved KIU branding when supplied). Colours are *proposed*, not official KIU brand colours.
+Colours are *proposed*, not official KIU brand colours; re-validate against approved KIU branding when supplied.
 
-Translate the grammar into a serious university SaaS: bold outlines and hard shadows for chrome and cards; calm, dense, readable tables for data. No cartoon treatment of access logs.
+## Tokens (`packages/ui/src/tokens.css`)
 
-## Tokens (`packages/design-tokens`, Phase 5)
+| Token | Value | Use |
+|---|---|---|
+| `--primary` / `--primary-hover` / `--primary-soft` | #1D4ED8 / #1E40AF / #EEF3FF | primary buttons, links, active wallet tab, focus ring, soft fills |
+| `--navy` / `--navy-2` | #0B1B3F / #13285A | admin sidebar and its hover |
+| `--gold` / `--gold-soft` | #F5B800 / #FFF4CC | sparing accent: active sidebar marker, logo, avatar on the ID card, one-time code panel |
+| `--canvas` / `--surface` / `--muted` | #F5F7FB / #FFFFFF / #F2F4F8 | page, cards, table headers and segmented-control track |
+| `--text` / `--text-2` | #0F172A / #475467 | body and secondary text |
+| `--line` / `--line-strong` | #E4E8EF / #CBD2DE | card hairlines / input borders |
+| status | grant #067647 on #DCFAE6 · deny #B42318 on #FEE4E2 · warn #93370D on #FEF0C7 · info #1849A9 on #E8EFFC | always icon + words, never colour alone |
 
-```css
-:root {
-  --violet:#A700E8; --magenta:#CF00D2; --plum:#5B0079; --teal:#07C8C7; --aqua:#24E6CB; --cyan:#07E6F7; --lime:#B9F641; --sun:#F4E101;
-  --yellow:#F4E101; --ink:#111111; --pink:#CF00D2; --purple:#A700E8; --green:#54D84A;
-  --canvas:#FFFDF8; --surface:#FFFFFF; --muted:#F4F2EC; --text:#111111; --text-2:#626262;
-  --grant:#1E8E3E; --deny:#D92D20; --warn:#B7791F; --info:#6D4AE0;      /* AA on white; never colour alone */
-  --border:2px solid var(--ink);
-  --radius-card:16px; --radius-btn:12px; --radius-input:10px;
-  --shadow:5px 6px 0 var(--ink); --shadow-lg:8px 8px 0 var(--ink);
-}
-```
+Legacy names (`--plum`, `--teal`, `--aqua`, `--yellow`, `--pink`, `--purple`) still exist and map onto this palette so older page code keeps working. Every text/background pair is checked for WCAG AA (4.5:1) by `apps/reader/src/lib/contrast.spec.ts`.
 
-Decorative pink/green are accents only. **Status colours are separate** (a distinct accessible red for DENY; green for GRANT; amber pending/offline; purple informational) and always paired with an icon + word.
+Shape and depth: 12 px cards with a 1 px hairline and a soft two-layer shadow; 8 px buttons and inputs; modals and the ID card use a larger, softer shadow. No hard offset shadows.
 
 ## Typography
-Headings: Plus Jakarta Sans (bold, tight, deliberate line-height). Body/data: Inter. Table text ≥ 14px, 1.5 line-height.
+Inter for everything (400/500/600/700), 15 px base, tight heading tracking. Page titles 1.3–1.65 rem, section titles 1.1 rem. Table headers are small uppercase labels in secondary text.
 
 ## Components
 | Component | Spec |
 |---|---|
-| Card | white/cream, 2px ink border, 12–20px radius, 4–6px hard offset shadow, hover lifts 1–2px, focus ring |
-| Button | primary teal, secondary white, utility/destructive ink; hover, pressed (shadow collapses), disabled, visible 3px focus ring; ≥44×44px target |
-| Status chip | icon + text: GRANT ✓ green · DENY ✕ red · PENDING/OFFLINE ◷ amber · INFO purple |
-| Table | sticky header, sortable, filter bar, pagination; <640px → stacked row cards |
-| Result panel (reader) | full-bleed GRANT/DENY, reason text, photo only as permitted, beep, 3 s door animation; never shows biometric scores |
-| Icons | Lucide, one stroke weight; custom line illustrations for services |
-| Motion | 120–240 ms, restrained spring on cards, `prefers-reduced-motion` fallback; never delay a decision for decoration |
+| Card | white, 1 px `--line` border, 12 px radius, soft shadow; no nesting of framed panels inside framed panels |
+| Button | primary blue with white text; secondary white with a grey border; danger red; disabled 45 % opacity; ≥ 44 × 44 px target |
+| Input | 1 px grey border, blue border + soft blue ring on focus, red border when invalid |
+| Status chip | soft tinted pill, icon + uppercase word |
+| Table | compact rows, cells vertically centred, light header, row hover; below 640 px each row becomes a card whose first cell is the title |
+| Pager | Previous · "Page x of y" · Next; below 480 px the summary sits on its own line and the buttons share the width |
+| Admin shell | full-height navy sidebar with gold active marker; white sticky top bar with initials avatar, name and role; hamburger drawer below 1024 px; name and "Sign out" text collapse to icons below 640 px |
+| Wallet | white bottom tab bar (top bar ≥ 1024 px) with a blue indicator on the active tab; blue gradient ID card |
+| Reader | segmented controls (white thumb on grey track), large GRANT/DENY panel in status colours, navy virtual door |
+| Motion | 140–200 ms colour/shadow transitions; `prefers-reduced-motion` disables them |
 
 ## Responsive contract
 

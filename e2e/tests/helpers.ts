@@ -92,9 +92,17 @@ export async function scan(page: Page, token: string) {
 /** Layout contract from DESIGN_SYSTEM.md: no horizontal page scroll, targets >= 44x44, nothing clipped off-screen. */
 /** Waits for finite CSS animations (fade/scale-in) so measurements see the settled state. Infinite ones (loading shimmer) are ignored. */
 export async function settle(page: Page) {
-  await page.evaluate(() => Promise.all(document.getAnimations()
-    .filter((a) => (a.effect?.getComputedTiming().iterations ?? 1) !== Infinity)
-    .map((a) => a.finished.catch(() => undefined))));
+  const stuck = await page.evaluate(async () => {
+    const pending = document.getAnimations().filter((a) => (a.effect?.getComputedTiming().iterations ?? 1) !== Infinity);
+    const done = Promise.all(pending.map((a) => a.finished.catch(() => undefined))).then(() => null);
+    const timeout = new Promise<string[]>((resolve) => setTimeout(() => resolve(pending.filter((a) => a.playState !== 'finished').map((a) => {
+      const el = (a.effect as KeyframeEffect | null)?.target as Element | null;
+      const name = a instanceof CSSTransition ? `transition ${a.transitionProperty}` : a instanceof CSSAnimation ? `animation ${a.animationName}` : 'animation';
+      return `${name} on ${el ? `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}` : '?'} (${a.playState})`;
+    })), 10_000));
+    return Promise.race([done, timeout]);
+  });
+  if (stuck?.length) throw new Error(`animations never finished: ${stuck.slice(0, 5).join('; ')}`);
 }
 
 export async function layoutProblems(page: Page): Promise<string[]> {

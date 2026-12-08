@@ -111,7 +111,7 @@ export async function seedDemo(prisma: PrismaClient, opts: { students?: number }
     });
   }
 
-  // ── Exam sessions + lectures (relative to seed time; a slot that has already ended today rolls to tomorrow,
+  // ── Exam sessions + lectures (relative to seed time; a slot ending within 3 hours rolls to tomorrow,
   //    so a freshly seeded demo always has upcoming examinations) ──
   const day = new Date(now); day.setHours(0, 0, 0, 0);
   const at = (h: number, m = 0) => new Date(day.getTime() + h * 3_600_000 + m * 60_000);
@@ -124,7 +124,7 @@ export async function seedDemo(prisma: PrismaClient, opts: { students?: number }
   for (const p of examPlans) {
     const exists = await prisma.examSession.findFirst({ where: { courseUnitId: course.get(p.cu)!.id, semesterId: semester.id } });
     if (!exists) {
-      const shift = at(p.e[0], p.e[1]) < now ? 86_400_000 : 0;
+      const shift = at(p.e[0], p.e[1]).getTime() < now.getTime() + 3 * 3_600_000 ? 86_400_000 : 0; // ends within 3 h: use tomorrow's slot
       const t = (h: number, m = 0) => new Date(at(h, m).getTime() + shift);
       await prisma.examSession.create({
         data: {

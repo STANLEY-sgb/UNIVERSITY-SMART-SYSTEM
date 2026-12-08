@@ -122,7 +122,7 @@ function CalendarCard() {
       {s.loading && !s.data ? <Skeleton h={100} /> : (
         <div className="kiu-stack" data-testid="sessions">
           {(s.data ?? []).map((x) => (
-            <div key={x.id} className="kiu-stack" style={{ borderTop: '2px solid var(--ink)', paddingTop: 10 }}>
+            <div key={x.id} className="kiu-stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
               <div className="kiu-row" style={{ justifyContent: 'space-between' }}>
                 <strong>{x.code} <span className="muted">{x.startsOn} → {x.endsOn}</span> {x.isCurrent && <StatusChip tone="grant">Current</StatusChip>}</strong>
                 <Button variant="secondary" onClick={() => { setSem({ number: String(x.semesters.length + 1), startsOn: '', endsOn: '' }); setTarget({ kind: 'semester', session: x }); }}>Add semester</Button>
