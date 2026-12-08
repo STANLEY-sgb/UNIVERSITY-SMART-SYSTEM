@@ -14,7 +14,7 @@ async function loginMaybeMfa(page: Page, roleCode: string, email: string) {
   }
   await page.goto(`${ADMIN_URL}/#/`);
   await page.getByLabel('Staff email').fill(email);
-  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByTestId('login').click();
   const setupHeading = page.getByRole('heading', { name: 'Secure your account' });
   const whoami = page.getByTestId('whoami');

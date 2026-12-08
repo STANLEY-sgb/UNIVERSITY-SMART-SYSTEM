@@ -60,7 +60,7 @@ test.describe('admin console (real browser, real API)', () => {
   test('MFA: an un-enrolled super admin is forced to enrol, then needs a code to sign in', async ({ page }) => {
     await page.goto(`${ADMIN_URL}/#/`);
     await page.getByLabel('Staff email').fill('super-admin@kiu-demo.test');
-    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByTestId('login').click();
 
     await expect(page.getByRole('heading', { name: 'Secure your account' })).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('admin console (real browser, real API)', () => {
 
     await page.getByTestId('signout').click();
     await page.getByLabel('Staff email').fill('super-admin@kiu-demo.test');
-    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByTestId('login').click();
     await page.getByLabel(/Authenticator or recovery code/).fill(authenticator.generate(secret));
     await page.getByTestId('login').click();

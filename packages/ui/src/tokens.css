@@ -95,10 +95,10 @@ a { color: inherit; }
 }
 textarea.kiu-input { min-height: 96px; resize: vertical; }
 .kiu-input-group { position: relative; }
-.kiu-input-group > input.kiu-input { padding-right: 44px; }
+.kiu-input-group > input.kiu-input { padding-right: 48px; }
 .kiu-input-toggle {
-  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-  display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: transparent; border-radius: var(--radius-btn); cursor: pointer; color: var(--text-2);
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; border-radius: var(--radius-btn); cursor: pointer; color: var(--text-2);
 }
 .kiu-input-toggle:hover { background: rgba(0, 0, 0, .06); }
 .kiu-input-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

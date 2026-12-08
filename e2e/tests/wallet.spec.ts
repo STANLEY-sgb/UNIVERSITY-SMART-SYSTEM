@@ -130,7 +130,7 @@ test.describe('student wallet (real browser, real API)', () => {
   test('staff accounts cannot use the student wallet, and sign-out ends the session', async ({ page }) => {
     await page.goto('http://localhost:3001/#/');
     await page.getByLabel('University email').fill('e2e-operator@kiu-demo.test');
-    await page.getByLabel('Password').fill('Demo-Password-2026!');
+    await page.getByLabel('Password', { exact: true }).fill('Demo-Password-2026!');
     await page.getByTestId('login').click();
     await expect(page.getByRole('alert')).toContainText(/for students/i);
 

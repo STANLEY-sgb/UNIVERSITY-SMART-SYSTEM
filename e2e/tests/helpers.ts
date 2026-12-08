@@ -59,7 +59,7 @@ export async function readerVerify(request: APIRequestContext, c: ReaderCreds, t
 export async function walletLogin(page: Page, s: { email: string; password: string }) {
   await page.goto(`${WALLET}/#/`);
   await page.getByLabel('University email').fill(s.email);
-  await page.getByLabel('Password').fill(s.password);
+  await page.getByLabel('Password', { exact: true }).fill(s.password);
   await page.getByTestId('login').click();
   await page.getByRole('navigation', { name: 'Primary' }).waitFor();
 }
@@ -132,7 +132,7 @@ export const ADMIN_USER = { email: 'e2e-admin@kiu-demo.test', password: PASSWORD
 export async function adminUiLogin(page: Page, creds: { email: string; password: string } = ADMIN_USER) {
   await page.goto(ADMIN_URL + '/#/');
   await page.getByLabel('Staff email').fill(creds.email);
-  await page.getByLabel('Password').fill(creds.password);
+  await page.getByLabel('Password', { exact: true }).fill(creds.password);
   await page.getByTestId('login').click();
   await page.getByTestId('whoami').waitFor();
 }
