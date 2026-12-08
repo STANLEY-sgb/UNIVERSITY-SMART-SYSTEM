@@ -58,7 +58,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://x:x@localhost:5432/x
           DIRECT_URL: postgresql://x:x@localhost:5432/x
-      - run: pnpm --filter @kiu/api build
+      - run: pnpm turbo run build --filter=@kiu/api   # also builds the workspace packages it imports
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4
