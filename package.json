@@ -37,6 +37,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
+      "@embedded-postgres/linux-x64",
       "@embedded-postgres/windows-x64",
       "@nestjs/core",
       "@prisma/client",
