@@ -78,7 +78,9 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, e2e]
     runs-on: ubuntu-latest
-    concurrency: { group: production-migrate, cancel-in-progress: false }
+    concurrency:
+      group: production-migrate
+      cancel-in-progress: false
     env:
       DATABASE_URL: ${{ secrets.SUPABASE_DIRECT_URL }}
       DIRECT_URL: ${{ secrets.SUPABASE_DIRECT_URL }}
@@ -99,7 +101,9 @@ jobs:
   deploy:
     needs: migrate
     runs-on: ubuntu-latest
-    concurrency: { group: production-deploy-${{ matrix.app }}, cancel-in-progress: false }
+    concurrency:
+      group: production-deploy-${{ matrix.app }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
