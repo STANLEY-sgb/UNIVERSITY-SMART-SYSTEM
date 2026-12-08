@@ -56,7 +56,15 @@ describe('compulsory face enrolment (D-039): notice, pending list, exemptions, e
 
   it('lists who still has to enrol, with counts, and exemptions need a real reason and the right permission', async () => {
     const s = await makeStudent(h.prisma, {});
-    const view = async () => (await call('get', '/biometrics/pending?pageSize=100', officer).expect(200)).body;
+    // Reads every page: other suites share this database, so the student may sort past the first page.
+    const view = async () => {
+      const data: { regNo: string }[] = [];
+      for (let page = 1; ; page++) {
+        const body = (await call('get', `/biometrics/pending?pageSize=100&page=${page}`, officer).expect(200)).body;
+        data.push(...body.data);
+        if (page >= body.meta.totalPages) return { ...body, data };
+      }
+    };
     const before = await view();
     expect(before.summary).toMatchObject({ required: true, enforced: false });
     expect(before.summary.students).toBe(before.summary.enrolled + before.summary.exempt + before.summary.pending);
