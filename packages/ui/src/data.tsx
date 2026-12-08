@@ -73,25 +73,27 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   );
 }
 
-/** Accessible bar chart: SVG bars with a text summary for screen readers (values also appear in the table beside it). */
-export function BarChart({ data, label, height = 120 }: { data: { label: string; a: number; b: number }[]; label: string; height?: number }) {
+/** Accessible stacked bar chart in plain HTML (bars keep their shape at every width); the values are also given as text for screen readers. */
+export function BarChart({ data, label, height = 140 }: { data: { label: string; a: number; b: number }[]; label: string; height?: number }) {
   const max = Math.max(1, ...data.map((d) => d.a + d.b));
-  const w = Math.max(1, data.length) * 26;
+  const every = Math.ceil(data.length / 12); // at most ~12 axis labels
+  const summary = data.filter((d) => d.a + d.b > 0).map((d) => `${d.label}: ${d.a} granted, ${d.b} denied`).join('; ') || 'No data';
   return (
-    <figure style={{ margin: 0 }}>
-      <svg role="img" aria-label={`${label}. ${data.map((d) => `${d.label}: ${d.a} granted, ${d.b} denied`).join('; ') || 'No data'}`} viewBox={`0 0 ${w} ${height + 18}`} width="100%" preserveAspectRatio="none" style={{ maxHeight: height + 18 }}>
-        {data.map((d, i) => {
-          const ha = (d.a / max) * height, hb = (d.b / max) * height;
-          return (
-            <g key={d.label} transform={`translate(${i * 26 + 4},0)`}>
-              <rect y={height - ha - hb} width="18" height={hb} fill="var(--deny)" stroke="var(--ink)" strokeWidth="1" />
-              <rect y={height - ha} width="18" height={ha} fill="var(--grant)" stroke="var(--ink)" strokeWidth="1" />
-              <text x="9" y={height + 12} textAnchor="middle" fontSize="8" fill="var(--text-2)">{d.label}</text>
-            </g>
-          );
-        })}
-      </svg>
-      <figcaption className="kiu-hint">■ granted (green) &nbsp; ■ denied (red)</figcaption>
+    <figure className="kiu-chart" style={{ margin: 0 }}>
+      <div role="img" aria-label={`${label}. ${summary}`}>
+        <div className="kiu-chart-plot" style={{ height }}>
+          {data.map((d) => (
+            <div key={d.label} className="kiu-chart-col" title={`${d.label}: ${d.a} granted, ${d.b} denied`}>
+              <div className="kiu-chart-bar" style={{ height: `${((d.a + d.b) / max) * 100}%` }}>
+                {d.b > 0 && <span className="deny" style={{ flexGrow: d.b }} />}
+                {d.a > 0 && <span className="grant" style={{ flexGrow: d.a }} />}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="kiu-chart-axis" aria-hidden>{data.map((d, k) => <span key={d.label}>{k % every === 0 ? d.label : ''}</span>)}</div>
+      </div>
+      <figcaption className="kiu-chart-legend"><span><i className="grant" />Granted</span><span><i className="deny" />Denied</span><span>Tallest bar: {max}</span></figcaption>
     </figure>
   );
 }

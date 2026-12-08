@@ -284,3 +284,15 @@ details[open] > summary::before { transform: rotate(45deg); }
   .kiu-hide-sm { display: none !important; }
   .kiu-top { flex-wrap: nowrap; min-height: 60px; }
 }
+
+/* Bar chart (BarChart in data.tsx) */
+.kiu-chart-plot { display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid var(--line-strong); padding-top: 4px; }
+.kiu-chart-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.kiu-chart-bar { width: 100%; max-width: 28px; display: flex; flex-direction: column; border-radius: 4px 4px 0 0; overflow: hidden; }
+.kiu-chart-bar span { display: block; min-height: 2px; }
+.kiu-chart .grant { background: var(--grant); }
+.kiu-chart .deny { background: var(--deny); }
+.kiu-chart-axis { display: flex; gap: 3px; margin-top: 4px; }
+.kiu-chart-axis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kiu-chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.kiu-chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }

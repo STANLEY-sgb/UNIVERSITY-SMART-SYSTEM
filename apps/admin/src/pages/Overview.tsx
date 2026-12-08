@@ -33,7 +33,8 @@ export function Overview() {
     if (h.decision === 'GRANT') e.a += h.count; else e.b += h.count;
     hours.set(k, e);
   }
-  const chart = [...hours.entries()].map(([label, v]) => ({ label, ...v }));
+  // a fixed 24-hour axis, so one busy hour does not fill the whole chart
+  const chart = hours.size === 0 ? [] : Array.from({ length: 24 }, (_, h) => { const label = String(h).padStart(2, '0'); return { label, ...(hours.get(label) ?? { a: 0, b: 0 }) }; });
   const alerts = Object.entries(s.openAlerts);
 
   return (

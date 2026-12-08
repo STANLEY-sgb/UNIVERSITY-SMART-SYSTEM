@@ -53,8 +53,9 @@ export function App() {
   if (me === null || me.userType !== 'STAFF') return <Login onDone={() => void load()} />;
 
   const allowed = ROUTES.filter((r) => can(me, ...r.perms));
-  const current = allowed.find((r) => r.path === path) ?? null;
   const fallback = allowed[0];
+  // the home address opens the first page the role may use (a card officer has no Overview)
+  const current = allowed.find((r) => r.path === path) ?? (path === '/' ? fallback : undefined) ?? null;
 
   return (
     <div className="kiu-shell">

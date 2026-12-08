@@ -20,7 +20,8 @@
     "live": "node infrastructure/scripts/live.mjs",
     "bench": "node e2e/bench.mjs",
     "verify:prod": "node deploy/verify-prod.mjs",
-    "e2e": "playwright test -c e2e/playwright.config.ts"
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "docs:shots": "playwright test -c e2e/screenshots.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

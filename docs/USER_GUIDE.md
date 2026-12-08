@@ -1,6 +1,6 @@
 # KIU Smart Card System: User Guide
 
-This guide explains how to use the live system: the **admin console** (staff), the **student wallet** (students) and the **reader** (gates, halls, desks). It also gives a checklist you can follow to test every section yourself.
+This guide explains how to use the live system: the **admin console** (staff), the **student wallet** (students) and the **reader** (gates, halls, desks). It also gives a checklist you can follow to test every section yourself. For who-gets-in-how and the end-to-end flow with screenshots of every screen, see [WORKFLOW.md](WORKFLOW.md).
 
 | App | Live address | Who uses it |
 |---|---|---|
@@ -154,15 +154,15 @@ reg_no,full_name,programme_code,year_of_study,email
 | Role | Typical person | Console pages |
 |---|---|---|
 | **Super Administrator** | System owner | Everything. Must use an authenticator app. |
-| **ICT Administrator** | IT staff | Everything technical: readers, rules, settings, imports, users, audit. Must use an authenticator app. |
+| **ICT Administrator** | IT staff | Overview, Students, Cards, Readers, Rules, Face verification, Settings, Data imports, Reports, Access logs, Alerts, Audit trail, Staff & roles. Must use an authenticator app. |
 | **Card Issuance Officer** | Card office | Students, Cards, Access logs |
 | **Biometric Enrollment Officer** | Face enrolment desk | Students, Face verification |
-| **Finance Officer** | Bursary | Students, Finance, Data imports (finance), Reports |
-| **Academic Registry Officer** | Registry | Students, Academic structure, Timetable, Examinations, Data imports, Reports |
-| **Librarian** | Library | Students, Library, Reports (and verifies at library readers) |
-| **Security Officer** | Gate security | Students, Readers, Overrides, Access logs, Alerts, Reports |
-| **Exam Invigilator** | Exam hall | Students, Examinations (attendance), Overrides, Reports |
-| **Hostel Warden** | Hostel | Students, Hostels, Access logs, Reports |
+| **Finance Officer** | Bursary | Overview, Students, Finance, Data imports (finance), Reports |
+| **Academic Registry Officer** | Registry | Overview, Academic structure, Students, Timetable, Examinations, Data imports, Reports |
+| **Librarian** | Library | Overview, Students, Library, Reports |
+| **Security Officer** | Gate security | Overview, Students, Readers, Overrides, Reports, Access logs, Alerts |
+| **Exam Invigilator** | Exam hall | Overview, Students, Overrides, Examinations (attendance), Reports |
+| **Hostel Warden** | Hostel | Overview, Students, Hostels, Reports, Access logs |
 | **Cafeteria Operator** | Dining hall | Meal sittings |
 | **University Management** | Leadership | Overview, Reports (with CSV export), Access logs, Alerts, Audit trail (read-only) |
 | **Student** | Students | Wallet only: their own card, access, history and alerts |
@@ -211,7 +211,7 @@ Use **two browser windows** (or a computer plus your phone): the console in one,
 | 15 | Console → Cards → **Replace** the card; activate the new code in the wallet. | The new card works; the old one stays refused. |
 | 16 | Overrides: after a rule refusal (not a lost card), admit the student with a reason. | Allowed; it appears in the audit trail. Lost/suspended cannot be overridden. |
 | 17 | Reports → pick today → **Run report**, **Download CSV**. Audit trail → see every change above with before/after and reasons. | Totals match what you did. |
-| 18 | Staff & roles → add a staff member with role **Finance Officer**; sign in as them in another browser. | They see only Students, Finance, Data imports and Reports. |
+| 18 | Staff & roles → add a staff member with role **Finance Officer**; sign in as them in another browser. | They see only Overview, Students, Finance, Data imports and Reports. |
 | 19 | Students → open TEST-0001 → **Suspend** (reason), scan at the gate, then **Reactivate**. | DENIED *Student account is not active*, then GRANTED again. |
 | 20 | Phone sizes: open each app on your phone, or narrow the browser window. | Menus collapse into ☰ (console) or a bottom tab bar (wallet); tables become cards. |
 

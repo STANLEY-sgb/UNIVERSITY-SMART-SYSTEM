@@ -21,5 +21,7 @@ coverage
 **/*.tsbuildinfo
 e2e/.results
 docs/evidence
+docs/screenshots
+e2e/.results-docs
 native
 .claude
