@@ -1,13 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["dub1"],
-  "git": { "deploymentEnabled": false },
+  "regions": [
+    "dub1"
+  ],
+  "git": {
+    "deploymentEnabled": false
+  },
   "installCommand": "cd ../.. && pnpm --filter @kiu/api... install --frozen-lockfile --ignore-scripts",
-  "buildCommand": "cd ../.. && pnpm --filter @kiu/api... rebuild && pnpm db:generate && pnpm turbo run build --filter=@kiu/api",
+  "buildCommand": "cd ../.. && pnpm --filter @kiu/api... rebuild && pnpm db:generate && pnpm turbo run build --filter=@kiu/api && mkdir -p apps/api/public && printf 'User-agent: *\nDisallow: /\n' > apps/api/public/robots.txt",
   "functions": {
-    "api/[...path].js": {
-      "memory": 1024,
+    "api/index.js": {
       "maxDuration": 30
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    }
+  ]
 }

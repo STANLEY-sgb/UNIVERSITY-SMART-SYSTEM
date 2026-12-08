@@ -1,0 +1,25 @@
+# Keeps CLI deploys (vercel deploy from the repo root) small and free of secrets and local data.
+# CI deploys upload a prebuilt output instead, but the same rules apply to their source upload.
+.env
+.env.*
+!.env.example
+# committed, non-secret: VITE_API_URL= (empty) for the `vercel` build mode of the admin and wallet apps
+!**/.env.vercel
+**/.env.lan
+deploy/.env.*.local
+deploy/.env.production
+node_modules
+**/node_modules
+**/dist
+.turbo
+**/.turbo
+.dev-db
+.dev-db.seeded
+.demo-data
+backups
+coverage
+**/*.tsbuildinfo
+e2e/.results
+docs/evidence
+native
+.claude

@@ -167,7 +167,7 @@ windows, opening hours and report days are campus wall-clock times.
 
 ## 9. Files
 
-`apps/api/vercel.json`, `apps/api/api/[...path].js`, `apps/api/src/serverless.ts` ·
+`apps/api/vercel.json`, `apps/api/api/index.js`, `apps/api/src/serverless.ts` ·
 `apps/admin/vercel.json`, `apps/admin/.env.vercel` · `apps/student-portal/vercel.json`,
 `apps/student-portal/.env.vercel` · `apps/reader/vercel.json` ·
 `deploy/.env.vercel.example`, `deploy/gen-secrets-vercel.mjs` · `prisma/schema.prisma` (`directUrl`).
