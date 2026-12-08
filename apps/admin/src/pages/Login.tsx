@@ -1,7 +1,17 @@
 import { Banner, Button, Card, Field, PasswordField } from '@kiu/ui';
-import { useState } from 'react';
+import QRCode from 'qrcode';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../lib/api';
 import { SecretModal } from '../components/Common';
+
+/** The authenticator enrolment QR (an otpauth:// URI). Rendered locally; the secret never leaves the browser. */
+function OtpQr({ url }: { url: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (canvas.current) void QRCode.toCanvas(canvas.current, url, { errorCorrectionLevel: 'M', margin: 2, width: 220, color: { dark: '#111111', light: '#ffffff' } });
+  }, [url]);
+  return <canvas ref={canvas} role="img" aria-label="QR code for your authenticator app" data-testid="mfa-qr" style={{ alignSelf: 'center' }} />;
+}
 
 /**
  * Staff sign-in. Handles the three real states: password only, password + TOTP/recovery code, and the forced first-time
@@ -17,6 +27,26 @@ export function Login({ onDone }: { onDone: () => void }) {
   const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState<string[] | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+
+  // Accounts given a temporary password (new staff, or an administrator reset) must replace it before using the console.
+  const finish = async () => {
+    try {
+      const me = await api<{ mustChangePassword: boolean }>('GET', '/auth/me');
+      if (me.mustChangePassword) { setRecovery(null); setSetup(null); setChanging(true); return; }
+    } catch { /* fall through: the console itself will ask to sign in again if the session is gone */ }
+    onDone();
+  };
+
+  const change = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(null);
+    if (newPassword !== confirm) { setErr('The two new passwords do not match.'); return; }
+    setBusy(true);
+    try { await api('POST', '/auth/change-password', { currentPassword: password, newPassword }); onDone(); }
+    catch (x) { setErr(x instanceof ApiError ? x.message : 'Could not change the password.'); } finally { setBusy(false); }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(null); setBusy(true);
@@ -24,7 +54,7 @@ export function Login({ onDone }: { onDone: () => void }) {
       const r = await api<{ mfaSetupRequired: boolean; user: { userType: string } }>('POST', '/auth/login', { email, password, ...(needCode ? { mfaCode } : {}) });
       if (r.user.userType !== 'STAFF') { await api('POST', '/auth/logout', {}); throw new ApiError(403, 'NOT_STAFF', 'This console is for staff. Students use the wallet app.'); }
       if (r.mfaSetupRequired) setSetup(await api('POST', '/auth/mfa/setup', {}));
-      else onDone();
+      else await finish();
     } catch (x) {
       if (x instanceof ApiError && x.code === 'MFA_REQUIRED') { setNeedCode(true); setErr(null); }
       else setErr(x instanceof ApiError ? (x.status === 429 ? 'Too many attempts. Wait a minute and try again.' : x.status === 423 ? 'This account is temporarily locked. Try again later or reset your password.' : x.message) : 'Could not reach the server.');
@@ -41,7 +71,24 @@ export function Login({ onDone }: { onDone: () => void }) {
     return (
       <main className="kiu-page" style={{ maxWidth: 520 }}>
         <SecretModal title="Save your recovery codes" note="Each code works once if you lose your authenticator. They are shown only now."
-          secrets={[{ label: 'Recovery codes', value: recovery.join('   ') }]} onClose={onDone} />
+          secrets={[{ label: 'Recovery codes', value: recovery.join('   ') }]} onClose={() => void finish()} />
+      </main>
+    );
+  }
+
+  if (changing) {
+    return (
+      <main className="kiu-page" style={{ maxWidth: 480 }}>
+        <h1>Choose your password</h1>
+        <Card className="kiu-stack">
+          <Banner tone="warn">You signed in with a temporary password. Choose your own before continuing.</Banner>
+          <form className="kiu-stack" onSubmit={change}>
+            <PasswordField id="new-password" label="New password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} hint="At least 12 characters, not containing your email name." />
+            <PasswordField id="confirm-password" label="Repeat new password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            {err && <Banner tone="deny">{err}</Banner>}
+            <Button type="submit" block disabled={newPassword.length < 12 || !confirm || busy} data-testid="change-password">{busy ? 'Saving…' : 'Save and continue'}</Button>
+          </form>
+        </Card>
       </main>
     );
   }
@@ -52,9 +99,14 @@ export function Login({ onDone }: { onDone: () => void }) {
         <h1>Secure your account</h1>
         <Card className="kiu-stack">
           <Banner tone="warn">Your role requires multi-factor authentication before you can use the console.</Banner>
-          <p>Add this key to an authenticator app (Google Authenticator, Authy, 1Password…), then enter the 6-digit code it shows.</p>
+          <ol style={{ margin: 0, paddingLeft: '1.25rem' }}>
+            <li>On your phone, install an authenticator app (Google Authenticator, Microsoft Authenticator or Authy).</li>
+            <li>In the app, tap <strong>+</strong> then <strong>Scan a QR code</strong>, and point the camera at this code.</li>
+            <li>Type the 6-digit code the app shows below.</li>
+          </ol>
+          <OtpQr url={setup.otpauthUrl} />
+          <p className="kiu-hint">Using this phone? <a href={setup.otpauthUrl}>Open in your authenticator app</a>, or choose <strong>Enter a setup key</strong> in the app and type this key:</p>
           <div className="kiu-code" data-testid="mfa-secret">{setup.secret}</div>
-          <p className="kiu-hint mono" style={{ wordBreak: 'break-all' }}>{setup.otpauthUrl}</p>
           <form className="kiu-stack" onSubmit={enable}>
             <Field id="mfa-enable" label="6-digit code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} error={err} />
             <Button type="submit" disabled={code.length !== 6 || busy} data-testid="mfa-enable">{busy ? 'Checking…' : 'Turn on MFA'}</Button>
