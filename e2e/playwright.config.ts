@@ -12,7 +12,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: false,
   workers: 1,
-  reporter: [['list']],
+  // On GitHub Actions failures also become check annotations, readable without downloading the job log.
+  reporter: process.env.GITHUB_ACTIONS ? [['list'], ['github']] : [['list']],
   use: { baseURL: 'http://localhost:3001', trace: 'retain-on-failure', screenshot: 'only-on-failure', ...devices['Desktop Chrome'] },
   webServer: [
     { command: 'node e2e/stack.mjs', cwd: '..', url: 'http://localhost:4000/api/v1/health', timeout: 240_000, reuseExistingServer: false, stdout: 'pipe', stderr: 'pipe' },
