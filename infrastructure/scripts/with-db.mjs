@@ -12,6 +12,8 @@ if (!cmd) { console.error('usage: with-db.mjs <command...>'); process.exit(2); }
 let pg = null;
 let tmp = null;
 let url = process.env.TEST_DATABASE_URL;
+// Tests create and delete fixture accounts; never let them near the real database that `pnpm live` uses.
+if (url && /:54329\/kiu_uscas(\?|$)/.test(url)) { console.error('Refusing to run tests against the live kiu_uscas database. Point TEST_DATABASE_URL elsewhere.'); process.exit(2); }
 
 if (!url) {
   const EmbeddedPostgres = await loadEmbedded();

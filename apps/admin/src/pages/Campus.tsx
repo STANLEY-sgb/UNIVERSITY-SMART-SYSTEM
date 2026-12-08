@@ -5,7 +5,7 @@ import { can, type Me } from '../lib/auth';
 import { qs, useApi, type Paged } from '../lib/hooks';
 import { PageHeader, ReasonModal, errText } from '../components/Common';
 
-// ───────────────────────── Departments & Programmes ─────────────────────────
+// ───────────────────────── Departments, programmes, course units & enrolments ─────────────────────────
 
 interface Department { id: string; code: string; name: string; faculty: string; programmes: number }
 interface Programme { id: string; code: string; name: string; departmentCode: string; durationYears: number }
@@ -37,7 +37,7 @@ export function Academic({ me }: { me: Me }) {
 
   return (
     <div className="kiu-stack">
-      <PageHeader title="Departments & Programmes" />
+      <PageHeader title="Academic structure" />
       <Card className="kiu-stack">
         <h2>Departments</h2>
         {manage && (
@@ -85,7 +85,104 @@ export function Academic({ me }: { me: Me }) {
           ]} />
         )}
       </Card>
+      <Courses manage={manage} departments={depts.data ?? []} />
     </div>
+  );
+}
+
+interface Course { id: string; code: string; title: string; creditUnits: number; departmentCode: string; enrolled: number }
+interface Enrolment { id: string; enrolledAt: string; student: { regNo: string; fullName: string } }
+
+function Courses({ manage, departments }: { manage: boolean; departments: Department[] }) {
+  const courses = useApi<Course[]>('/courses');
+  const [cf, setCf] = useState({ code: '', title: '', departmentCode: '', creditUnits: '3' });
+  const [ef, setEf] = useState({ regNo: '', courseCode: '' });
+  const [err, setErr] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [roster, setRoster] = useState<Course | null>(null);
+
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true); setErr(null); setNotice(null);
+    try { setNotice(await fn()); courses.reload(); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+  };
+  const addCourse = (e: React.FormEvent) => { e.preventDefault(); void run(async () => {
+    await api('POST', '/courses', { code: cf.code.trim().toUpperCase(), title: cf.title.trim(), departmentCode: cf.departmentCode, creditUnits: Number(cf.creditUnits) });
+    setCf({ code: '', title: '', departmentCode: cf.departmentCode, creditUnits: '3' });
+    return `Course unit ${cf.code.trim().toUpperCase()} added.`;
+  }); };
+  const enrol = (e: React.FormEvent) => { e.preventDefault(); void run(async () => {
+    await api('POST', '/enrolments', { regNo: ef.regNo.trim(), courseCode: ef.courseCode });
+    setEf({ regNo: '', courseCode: ef.courseCode });
+    return `${ef.regNo.trim().toUpperCase()} enrolled on ${ef.courseCode} for the current semester. Lecture and exam readers use it from the next scan.`;
+  }); };
+
+  return (
+    <Card className="kiu-stack">
+      <h2>Course units</h2>
+      {manage && (
+        <>
+          <form className="kiu-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }} onSubmit={addCourse}>
+            <div style={{ flex: '1 1 110px' }}><Field id="c-code" label="Code" value={cf.code} onChange={(e) => setCf({ ...cf, code: e.target.value })} placeholder="CSC2201" /></div>
+            <div style={{ flex: '2 1 220px' }}><Field id="c-title" label="Title" value={cf.title} onChange={(e) => setCf({ ...cf, title: e.target.value })} placeholder="Data Structures" /></div>
+            <div className="kiu-field" style={{ flex: '1 1 160px' }}><label htmlFor="c-dept">Department</label>
+              <select id="c-dept" className="kiu-input" value={cf.departmentCode} onChange={(e) => setCf({ ...cf, departmentCode: e.target.value })}>
+                <option value="">Choose…</option>{departments.map((d) => <option key={d.id} value={d.code}>{d.code} · {d.name}</option>)}
+              </select>
+            </div>
+            <div style={{ flex: '1 1 80px' }}><Field id="c-cu" label="Credit units" inputMode="numeric" value={cf.creditUnits} onChange={(e) => setCf({ ...cf, creditUnits: e.target.value })} /></div>
+            <Button type="submit" disabled={busy || cf.code.trim().length < 2 || cf.title.trim().length < 2 || !cf.departmentCode || !(Number(cf.creditUnits) >= 1 && Number(cf.creditUnits) <= 20)} data-testid="course-add">{busy ? 'Saving…' : 'Add course unit'}</Button>
+          </form>
+          <form className="kiu-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }} onSubmit={enrol}>
+            <div style={{ flex: '1 1 180px' }}><Field id="e-reg" label="Enrol student (reg. no.)" value={ef.regNo} onChange={(e) => setEf({ ...ef, regNo: e.target.value })} /></div>
+            <div className="kiu-field" style={{ flex: '1 1 200px' }}><label htmlFor="e-course">On course unit</label>
+              <select id="e-course" className="kiu-input" value={ef.courseCode} onChange={(e) => setEf({ ...ef, courseCode: e.target.value })}>
+                <option value="">Choose…</option>{courses.data?.map((c) => <option key={c.id} value={c.code}>{c.code} · {c.title}</option>)}
+              </select>
+            </div>
+            <Button type="submit" disabled={busy || !ef.regNo.trim() || !ef.courseCode} data-testid="enrol-submit">{busy ? 'Saving…' : 'Enrol'}</Button>
+          </form>
+          <div>To enrol many students at once, use <a href="#/imports">Data imports → Course enrolments</a>.</div>
+        </>
+      )}
+      {notice && <Banner tone="grant">{notice}</Banner>}
+      {err && <Banner tone="deny">{err}</Banner>}
+      {courses.error && <Banner tone="deny">{courses.error}</Banner>}
+      {courses.loading && !courses.data ? <Skeleton h={100} /> : (
+        <DataTable testId="courses" rows={courses.data ?? []} empty="No course units yet." columns={[
+          { key: 'c', header: 'Code', render: (x) => <span className="mono">{x.code}</span> },
+          { key: 't', header: 'Title', render: (x) => x.title },
+          { key: 'd', header: 'Department', render: (x) => x.departmentCode },
+          { key: 'u', header: 'Credit units', render: (x) => x.creditUnits },
+          { key: 'e', header: 'Enrolled (this semester)', render: (x) => <Button variant="secondary" onClick={() => setRoster(x)} data-testid={`roster-${x.code}`}>{x.enrolled} student{x.enrolled === 1 ? '' : 's'}</Button> },
+        ]} />
+      )}
+      {roster && <Roster course={roster} manage={manage} onClose={() => setRoster(null)} onChanged={courses.reload} />}
+    </Card>
+  );
+}
+
+function Roster({ course, manage, onClose, onChanged }: { course: Course; manage: boolean; onClose: () => void; onChanged: () => void }) {
+  const [page, setPage] = useState(1);
+  const { data, error, loading, reload } = useApi<Paged<Enrolment>>(`/courses/${encodeURIComponent(course.code)}/enrolments${qs({ page, pageSize: 10 })}`);
+  const [removing, setRemoving] = useState<Enrolment | null>(null);
+  return (
+    <Modal title={`${course.code} · ${course.title}`} onClose={onClose} wide>
+      <div className="kiu-stack">
+        {error && <Banner tone="deny">{error}</Banner>}
+        {loading && !data ? <Skeleton h={120} /> : (
+          <>
+            <DataTable testId="roster" rows={data?.data ?? []} empty="Nobody is enrolled this semester." columns={[
+              { key: 's', header: 'Student', render: (e) => `${e.student.fullName} (${e.student.regNo})` },
+              { key: 'a', header: 'Actions', render: (e) => manage ? <Button variant="secondary" onClick={() => setRemoving(e)} data-testid={`unenrol-${e.student.regNo}`}>Remove</Button> : null },
+            ]} />
+            {data && <Pager page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPage={setPage} />}
+          </>
+        )}
+      </div>
+      {removing && <ReasonModal title="Remove enrolment" intro={`Remove ${removing.student.fullName} from ${course.code}? Lecture and exam readers for this course will refuse them from the next scan.`} confirmLabel="Remove" danger
+        onClose={() => setRemoving(null)} onConfirm={async (reason) => { await api('POST', `/enrolments/${removing.id}/remove`, { reason }); reload(); onChanged(); }} />}
+    </Modal>
   );
 }
 
@@ -105,6 +202,15 @@ export function Hostels({ me }: { me: Me }) {
   const hostels = useApi<Hostel[]>('/hostels');
   const { data, error, loading, reload } = useApi<Paged<Allocation>>(`/hostels/allocations${qs({ hostel: hostel || undefined, page, pageSize: 15 })}`);
   const manage = can(me, 'hostel.manage');
+  const [hf, setHf] = useState({ code: '', name: '', capacity: '' });
+  const addHostel = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr(null); setNotice(null);
+    try {
+      const h = await api<{ code: string; venueCode: string }>('POST', '/hostels', { code: hf.code.trim().toUpperCase(), name: hf.name.trim(), ...(hf.capacity ? { capacity: Number(hf.capacity) } : {}) });
+      setNotice(`${hf.name.trim()} added. Provision its door reader under Readers at venue ${h.venueCode} (service: Hostel Access).`);
+      setHf({ code: '', name: '', capacity: '' }); hostels.reload();
+    } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+  };
 
   const allocate = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null); setNotice(null);
@@ -119,6 +225,16 @@ export function Hostels({ me }: { me: Me }) {
     <div className="kiu-stack">
       <PageHeader title="Hostels" />
       {hostels.data && <div className="kiu-row">{hostels.data.map((h) => <StatusChip key={h.id} tone="info">{h.name}: {h.residents} residents</StatusChip>)}</div>}
+      {manage && (
+        <Card>
+          <form className="kiu-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }} onSubmit={addHostel}>
+            <div style={{ flex: '1 1 100px' }}><Field id="hn-code" label="New hostel code" value={hf.code} onChange={(e) => setHf({ ...hf, code: e.target.value })} placeholder="HA" /></div>
+            <div style={{ flex: '2 1 200px' }}><Field id="hn-name" label="Name" value={hf.name} onChange={(e) => setHf({ ...hf, name: e.target.value })} placeholder="Hostel A (Mitchell Hall)" /></div>
+            <div style={{ flex: '1 1 90px' }}><Field id="hn-cap" label="Beds (optional)" inputMode="numeric" value={hf.capacity} onChange={(e) => setHf({ ...hf, capacity: e.target.value })} /></div>
+            <Button type="submit" disabled={busy || !/^[A-Za-z0-9-]{2,20}$/.test(hf.code.trim()) || hf.name.trim().length < 2 || (!!hf.capacity && !(Number(hf.capacity) >= 1))} data-testid="hostel-add">{busy ? 'Saving…' : 'Add hostel'}</Button>
+          </form>
+        </Card>
+      )}
       {manage && (
         <Card>
           <form className="kiu-stack" onSubmit={allocate}>

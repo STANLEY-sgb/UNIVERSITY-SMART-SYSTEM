@@ -3,7 +3,7 @@ export interface RouteMeta { path: string; label: string; perms: string[] }
 
 export const ROUTE_META: RouteMeta[] = [
   { path: '/', label: 'Overview', perms: ['reports.view'] },
-  { path: '/academic', label: 'Departments & Programmes', perms: ['registry.view'] },
+  { path: '/academic', label: 'Academic structure', perms: ['registry.view'] },
   { path: '/students', label: 'Students', perms: ['students.view'] },
   { path: '/cards', label: 'Cards', perms: ['cards.view'] },
   { path: '/readers', label: 'Readers', perms: ['readers.view'] },

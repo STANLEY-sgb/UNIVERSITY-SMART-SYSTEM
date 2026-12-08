@@ -9,17 +9,22 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { parseBool, parseCsv } from './csv';
 
-const KINDS = { FINANCE: 'FINANCE', REGISTRY: 'REGISTRY', LIBRARY: 'LIBRARY' } as const;
+const KINDS = { FINANCE: 'FINANCE', REGISTRY: 'REGISTRY', LIBRARY: 'LIBRARY', STUDENTS: 'STUDENTS', ENROLMENTS: 'ENROLMENTS' } as const;
 type Kind = keyof typeof KINDS;
 /** The permission that already protects the same change made one student at a time. */
-const NEEDS: Record<Kind, string> = { FINANCE: 'finance.update', REGISTRY: 'registry.manage', LIBRARY: 'library.manage' };
+const NEEDS: Record<Kind, string> = { FINANCE: 'finance.update', REGISTRY: 'registry.manage', LIBRARY: 'library.manage', STUDENTS: 'students.import', ENROLMENTS: 'registry.manage' };
 const COLUMNS: Record<Kind, { required: string[]; optional: string[] }> = {
   FINANCE: { required: ['reg_no'], optional: ['fees_paid_percent', 'exam_cleared'] },
   REGISTRY: { required: ['reg_no', 'semester_registered'], optional: [] },
   LIBRARY: { required: ['reg_no', 'fine_ugx'], optional: [] },
+  STUDENTS: { required: ['reg_no', 'full_name', 'programme_code', 'year_of_study'], optional: ['email', 'phone'] },
+  ENROLMENTS: { required: ['reg_no', 'course_code'], optional: [] },
 };
-const MAX_ROWS = 1000;
+/** Kinds that create rows (several writes + audit entries each) get a smaller cap so one commit stays well inside the request time limit. */
+const MAX_ROWS: Record<Kind, number> = { FINANCE: 1000, REGISTRY: 1000, LIBRARY: 1000, STUDENTS: 500, ENROLMENTS: 500 };
 const MAX_BYTES = 200 * 1024; // below the 256 KB JSON body limit, with room for escaping
+const REG_NO = /^[A-Za-z0-9][A-Za-z0-9/_-]{3,31}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 class PreviewDto {
   @ApiProperty({ enum: Object.values(KINDS) }) @IsEnum(KINDS) kind!: Kind;
@@ -32,7 +37,10 @@ class CommitDto extends PreviewDto {
 class JobsQuery extends PageQuery {}
 
 interface RowResult { line: number; regNo: string; status: 'OK' | 'UNCHANGED' | 'ERROR'; errors: string[]; before?: Record<string, unknown>; after?: Record<string, unknown> }
-interface Plan { rows: RowResult[]; updates: { studentId: string; statusId: string; data: Prisma.StudentStatusUpdateInput; before: Record<string, unknown>; after: Record<string, unknown>; clearanceChanged?: boolean }[] }
+/** One validated row's change. `run` performs it inside the commit transaction and returns what to audit. */
+interface Write { run: (tx: Prisma.TransactionClient, actorId: string) => Promise<{ entityType: string; entityId: string; before?: Record<string, unknown>; after: Record<string, unknown> }> }
+interface Plan { rows: RowResult[]; writes: Write[] }
+type Col = (r: string[], name: string) => string | undefined;
 
 @ApiTags('imports')
 @ApiBearerAuth() @ApiCookieAuth()
@@ -50,7 +58,7 @@ export class ImportsController {
     let table: string[][];
     try { table = parseCsv(csv); } catch (e) { throw new BadRequestException({ code: 'CSV_INVALID', message: (e as Error).message }); }
     if (table.length < 2) throw new BadRequestException({ code: 'CSV_EMPTY', message: 'The file needs a header row and at least one data row' });
-    if (table.length - 1 > MAX_ROWS) throw new BadRequestException({ code: 'TOO_MANY_ROWS', message: `At most ${MAX_ROWS} data rows per import` });
+    if (table.length - 1 > MAX_ROWS[kind]) throw new BadRequestException({ code: 'TOO_MANY_ROWS', message: `At most ${MAX_ROWS[kind]} data rows per import` });
 
     const header = table[0]!.map((h) => h.trim().toLowerCase());
     const spec = COLUMNS[kind];
@@ -59,20 +67,27 @@ export class ImportsController {
     const unknown = header.filter((c) => !spec.required.includes(c) && !spec.optional.includes(c));
     if (unknown.length) throw new BadRequestException({ code: 'UNKNOWN_COLUMNS', message: `Unknown column(s): ${unknown.join(', ')}. Expected: ${[...spec.required, ...spec.optional].join(', ')}` });
     if (spec.optional.length && !spec.optional.some((c) => header.includes(c))) throw new BadRequestException({ code: 'NOTHING_TO_IMPORT', message: `Include at least one of: ${spec.optional.join(', ')}` });
-    const col = (r: string[], name: string) => { const i = header.indexOf(name); return i < 0 ? undefined : (r[i] ?? '').trim(); };
+    const col: Col = (r, name) => { const i = header.indexOf(name); return i < 0 ? undefined : (r[i] ?? '').trim(); };
+    const body = table.slice(1);
 
     const semester = await this.prisma.semester.findFirst({ where: { isCurrent: true } });
+    if (kind === 'STUDENTS') return this.planStudents(body, col, semester?.id ?? null);
     if (!semester) throw new ConflictException({ code: 'NO_CURRENT_SEMESTER', message: 'No current semester is configured' });
+    if (kind === 'ENROLMENTS') return this.planEnrolments(body, col, semester.id);
+    return this.planStatus(kind, body, col, semester.id);
+  }
 
-    const regNos = [...new Set(table.slice(1).map((r) => (col(r, 'reg_no') ?? '').toUpperCase()).filter(Boolean))];
+  /** Finance / Registry / Library: updates the current semester's eligibility facts. */
+  private async planStatus(kind: Kind, body: string[][], col: Col, semesterId: string): Promise<Plan> {
+    const regNos = [...new Set(body.map((r) => (col(r, 'reg_no') ?? '').toUpperCase()).filter(Boolean))];
     const students = await this.prisma.student.findMany({ where: { regNo: { in: regNos }, deletedAt: null }, select: { id: true, regNo: true } });
     const byReg = new Map(students.map((s) => [s.regNo, s.id]));
-    const statuses = await this.prisma.studentStatus.findMany({ where: { semesterId: semester.id, studentId: { in: students.map((s) => s.id) } } });
+    const statuses = await this.prisma.studentStatus.findMany({ where: { semesterId, studentId: { in: students.map((s) => s.id) } } });
     const statusOf = new Map(statuses.map((s) => [s.studentId, s]));
 
     const seen = new Set<string>();
-    const out: Plan = { rows: [], updates: [] };
-    table.slice(1).forEach((r, idx) => {
+    const out: Plan = { rows: [], writes: [] };
+    body.forEach((r, idx) => {
       const line = idx + 2;
       const regNo = (col(r, 'reg_no') ?? '').toUpperCase();
       const errors: string[] = [];
@@ -121,7 +136,107 @@ export class ImportsController {
       const changed = Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
       if (!changed.length) { out.rows.push({ line, regNo, status: 'UNCHANGED', errors: [], before, after }); return; }
       out.rows.push({ line, regNo, status: 'OK', errors: [], before, after });
-      out.updates.push({ studentId, statusId: st.id, data, before, after, clearanceChanged: 'exam_cleared' in after && before.exam_cleared !== after.exam_cleared });
+      const clearanceChanged = 'exam_cleared' in after && before.exam_cleared !== after.exam_cleared;
+      out.writes.push({
+        run: async (tx, actorId) => {
+          await tx.studentStatus.update({ where: { id: st.id }, data: { ...data, factsVersion: { increment: 1 }, updatedBy: actorId } });
+          if (clearanceChanged) {
+            const cleared = after.exam_cleared === true;
+            await tx.notification.create({ data: { studentId, kind: 'FINANCE_CLEARANCE', title: cleared ? 'Examination clearance granted' : 'Examination clearance withdrawn', body: cleared ? 'Finance has cleared you for examinations.' : 'Finance has withdrawn your examination clearance. Please visit the Finance office.' } });
+          }
+          return { entityType: 'StudentStatus', entityId: st.id, before, after };
+        },
+      });
+    });
+    return out;
+  }
+
+  /** Registers new students. Like one-at-a-time registration, eligibility starts closed for the current semester. */
+  private async planStudents(body: string[][], col: Col, semesterId: string | null): Promise<Plan> {
+    const regNos = [...new Set(body.map((r) => (col(r, 'reg_no') ?? '').toUpperCase()).filter(Boolean))];
+    const progCodes = [...new Set(body.map((r) => (col(r, 'programme_code') ?? '').toUpperCase()).filter(Boolean))];
+    const [existing, programmes] = await Promise.all([
+      this.prisma.student.findMany({ where: { regNo: { in: regNos } }, select: { regNo: true } }),
+      this.prisma.programme.findMany({ where: { code: { in: progCodes } }, select: { id: true, code: true } }),
+    ]);
+    const taken = new Set(existing.map((s) => s.regNo));
+    const progByCode = new Map(programmes.map((p) => [p.code, p.id]));
+
+    const seen = new Set<string>();
+    const out: Plan = { rows: [], writes: [] };
+    body.forEach((r, idx) => {
+      const line = idx + 2;
+      const regNo = (col(r, 'reg_no') ?? '').toUpperCase();
+      const fullName = (col(r, 'full_name') ?? '').replace(/\s+/g, ' ');
+      const programme = (col(r, 'programme_code') ?? '').toUpperCase();
+      const year = Number(col(r, 'year_of_study'));
+      const email = (col(r, 'email') ?? '').toLowerCase() || null;
+      const phone = col(r, 'phone') || null;
+      const errors: string[] = [];
+      if (!REG_NO.test(regNo)) errors.push('reg_no must be 4-32 characters: letters, digits, / _ -');
+      else if (seen.has(regNo)) errors.push('duplicate reg_no in this file');
+      seen.add(regNo);
+      if (fullName.length < 2 || fullName.length > 120) errors.push('full_name must be 2-120 characters');
+      const programmeId = progByCode.get(programme);
+      if (!programmeId) errors.push(`unknown programme_code ${programme || '(empty)'}`);
+      if (!Number.isInteger(year) || year < 1 || year > 7) errors.push('year_of_study must be a whole number from 1 to 7');
+      if (email && !EMAIL.test(email)) errors.push('email is not a valid address');
+      if (phone && phone.length > 32) errors.push('phone is longer than 32 characters');
+      if (errors.length || !programmeId) { out.rows.push({ line, regNo, status: 'ERROR', errors }); return; }
+      const after = { reg_no: regNo, full_name: fullName, programme, year_of_study: year, ...(email ? { email } : {}) };
+      if (taken.has(regNo)) { out.rows.push({ line, regNo, status: 'UNCHANGED', errors: [], after: { exists: true } }); return; }
+      out.rows.push({ line, regNo, status: 'OK', errors: [], after });
+      out.writes.push({
+        run: async (tx, actorId) => {
+          const s = await tx.student.create({ data: { regNo, fullName, programmeId, yearOfStudy: year, email, phone }, select: { id: true } });
+          if (semesterId) await tx.studentStatus.create({ data: { studentId: s.id, semesterId, updatedBy: actorId } });
+          return { entityType: 'Student', entityId: s.id, after };
+        },
+      });
+    });
+    return out;
+  }
+
+  /** Enrols existing students on course units for the current semester (lectures and exams check these). */
+  private async planEnrolments(body: string[][], col: Col, semesterId: string): Promise<Plan> {
+    const regNos = [...new Set(body.map((r) => (col(r, 'reg_no') ?? '').toUpperCase()).filter(Boolean))];
+    const codes = [...new Set(body.map((r) => (col(r, 'course_code') ?? '').toUpperCase()).filter(Boolean))];
+    const [students, courses] = await Promise.all([
+      this.prisma.student.findMany({ where: { regNo: { in: regNos }, deletedAt: null }, select: { id: true, regNo: true } }),
+      this.prisma.courseUnit.findMany({ where: { code: { in: codes } }, select: { id: true, code: true } }),
+    ]);
+    const studentByReg = new Map(students.map((s) => [s.regNo, s.id]));
+    const courseByCode = new Map(courses.map((c) => [c.code, c.id]));
+    const existing = await this.prisma.enrolment.findMany({ where: { semesterId, studentId: { in: students.map((s) => s.id) } }, select: { studentId: true, courseUnitId: true } });
+    const enrolled = new Set(existing.map((e) => `${e.studentId}:${e.courseUnitId}`));
+
+    const seen = new Set<string>();
+    const out: Plan = { rows: [], writes: [] };
+    body.forEach((r, idx) => {
+      const line = idx + 2;
+      const regNo = (col(r, 'reg_no') ?? '').toUpperCase();
+      const course = (col(r, 'course_code') ?? '').toUpperCase();
+      const studentId = studentByReg.get(regNo);
+      const courseUnitId = courseByCode.get(course);
+      const errors: string[] = [];
+      if (!regNo) errors.push('reg_no is empty');
+      else if (!studentId) errors.push('unknown student');
+      if (!course) errors.push('course_code is empty');
+      else if (!courseUnitId) errors.push(`unknown course_code ${course}`);
+      const key = `${regNo}:${course}`;
+      if (seen.has(key)) errors.push('duplicate reg_no + course_code in this file');
+      seen.add(key);
+      if (errors.length || !studentId || !courseUnitId) { out.rows.push({ line, regNo, status: 'ERROR', errors }); return; }
+      const after = { course_code: course };
+      if (enrolled.has(`${studentId}:${courseUnitId}`)) { out.rows.push({ line, regNo, status: 'UNCHANGED', errors: [], after }); return; }
+      out.rows.push({ line, regNo, status: 'OK', errors: [], after });
+      out.writes.push({
+        run: async (tx) => {
+          const e = await tx.enrolment.create({ data: { studentId, courseUnitId, semesterId }, select: { id: true } });
+          await tx.studentStatus.updateMany({ where: { studentId, semesterId }, data: { factsVersion: { increment: 1 } } });
+          return { entityType: 'Enrolment', entityId: e.id, after: { reg_no: regNo, ...after } };
+        },
+      });
     });
     return out;
   }
@@ -156,13 +271,9 @@ export class ImportsController {
     if (s.ok === 0) throw new ConflictException({ code: 'NOTHING_TO_APPLY', message: 'No row would change anything', summary: s });
 
     return this.prisma.$transaction(async (tx) => {
-      for (const up of p.updates) {
-        await tx.studentStatus.update({ where: { id: up.statusId }, data: { ...up.data, factsVersion: { increment: 1 }, updatedBy: u.id } });
-        await this.audit.record({ actorId: u.id, action: `import.${dto.kind.toLowerCase()}_row`, entityType: 'StudentStatus', entityId: up.statusId, before: up.before, after: up.after, reason: dto.reason, requestMeta: meta }, tx);
-        if (up.clearanceChanged) {
-          const cleared = up.after.exam_cleared === true;
-          await tx.notification.create({ data: { studentId: up.studentId, kind: 'FINANCE_CLEARANCE', title: cleared ? 'Examination clearance granted' : 'Examination clearance withdrawn', body: cleared ? 'Finance has cleared you for examinations.' : 'Finance has withdrawn your examination clearance. Please visit the Finance office.' } });
-        }
+      for (const w of p.writes) {
+        const a = await w.run(tx, u.id);
+        await this.audit.record({ actorId: u.id, action: `import.${dto.kind.toLowerCase()}_row`, ...a, reason: dto.reason, requestMeta: meta }, tx);
       }
       const failed = p.rows.filter((r) => r.status === 'ERROR');
       const job = await tx.syncJob.create({
@@ -174,7 +285,7 @@ export class ImportsController {
       });
       await this.audit.record({ actorId: u.id, action: 'import.committed', entityType: 'SyncJob', entityId: job.id, after: { kind: dto.kind, sha256: sha, ...s }, reason: dto.reason, requestMeta: meta }, tx);
       return { jobId: job.id, status: job.status, summary: s };
-    });
+    }, { maxWait: 10_000, timeout: 25_000 }); // a 500-row create import needs more than Prisma's 5 s default; stays under the 30 s function limit
   }
 
   @RequirePermissions('integrations.view')

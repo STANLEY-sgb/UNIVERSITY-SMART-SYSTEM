@@ -25,11 +25,13 @@ const APPS = [
 const log = (m) => console.log(`\x1b[36m[live]\x1b[0m ${m}`);
 let stopAll = async () => {};
 const fail = (m) => { console.error(`\n\x1b[31m[live] ${m}\x1b[0m\n`); void stopAll().finally(() => process.exit(1)); };
-const inUse = (port) => new Promise((resolve) => {
+// Checks IPv4 and IPv6: the API listens on `::`, so a leftover API is invisible to a 127.0.0.1-only probe.
+const inUseOn = (port, host) => new Promise((resolve) => {
   const s = net.createServer();
-  s.once('error', () => resolve(true));
-  s.listen(port, '127.0.0.1', () => s.close(() => resolve(false)));
+  s.once('error', (e) => resolve(e.code !== 'EADDRNOTAVAIL' && e.code !== 'EAFNOSUPPORT'));
+  s.listen(port, host, () => s.close(() => resolve(false)));
 });
+const inUse = async (port) => (await inUseOn(port, '127.0.0.1')) || (await inUseOn(port, '::'));
 
 // ── preflight ──
 for (const p of [4000, 3000, 3001, 3002, PG_PORT]) {

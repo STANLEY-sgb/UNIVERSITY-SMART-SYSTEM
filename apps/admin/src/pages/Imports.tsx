@@ -6,8 +6,10 @@ import { fmt, qs, useApi, type Paged } from '../lib/hooks';
 import { PageHeader, ReasonModal, errText } from '../components/Common';
 import { MAX_XLSX_BYTES, XlsxError, xlsxToCsv } from '../lib/xlsx';
 
-type Kind = 'FINANCE' | 'REGISTRY' | 'LIBRARY';
-const KINDS: { kind: Kind; label: string; perm: string; columns: string; example: string }[] = [
+type Kind = 'FINANCE' | 'REGISTRY' | 'LIBRARY' | 'STUDENTS' | 'ENROLMENTS';
+const KINDS: { kind: Kind; label: string; perm: string; columns: string; example: string; maxRows?: number }[] = [
+  { kind: 'STUDENTS', label: 'New students', perm: 'students.import', columns: 'reg_no, full_name, programme_code, year_of_study, email (optional), phone (optional)', example: 'reg_no,full_name,programme_code,year_of_study,email\n2026-BCS-0001,Jane Doe,BCS,1,jane@example.org', maxRows: 500 },
+  { kind: 'ENROLMENTS', label: 'Course enrolments (current semester)', perm: 'registry.manage', columns: 'reg_no, course_code', example: 'reg_no,course_code\n2026-BCS-0001,CSC2201', maxRows: 500 },
   { kind: 'FINANCE', label: 'Finance clearance', perm: 'finance.update', columns: 'reg_no, fees_paid_percent, exam_cleared', example: 'reg_no,fees_paid_percent,exam_cleared\n2026-BCS-0001,100,yes' },
   { kind: 'REGISTRY', label: 'Registration', perm: 'registry.manage', columns: 'reg_no, semester_registered', example: 'reg_no,semester_registered\n2026-BCS-0001,yes' },
   { kind: 'LIBRARY', label: 'Library fines', perm: 'library.manage', columns: 'reg_no, fine_ugx', example: 'reg_no,fine_ugx\n2026-BCS-0001,0' },
@@ -71,7 +73,7 @@ export function Imports({ me }: { me: Me }) {
               {allowed.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
             </select>
           </div>
-          <div>Columns: <span className="mono">{spec.columns}</span>. One header row, up to 1000 rows. Excel (.xlsx) files are read from their first sheet. Nothing is changed until you review the preview and confirm.</div>
+          <div>Columns: <span className="mono">{spec.columns}</span>. One header row, up to {spec.maxRows ?? 1000} rows. Excel (.xlsx) files are read from their first sheet. Nothing is changed until you review the preview and confirm.</div>
           <div className="kiu-field"><label htmlFor="imp-file">CSV or Excel file</label><input id="imp-file" className="kiu-input" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => void onFile(e.target.files?.[0])} /></div>
           <TextArea id="imp-text" label="…or paste CSV text" value={csv} onChange={(e) => { setCsv(e.target.value); reset(); }} placeholder={spec.example} />
           <div className="kiu-row"><Button onClick={runPreview} disabled={busy || csv.trim().length < 3} data-testid="import-preview">{busy ? 'Checking…' : 'Preview'}</Button></div>
@@ -92,7 +94,7 @@ export function Imports({ me }: { me: Me }) {
               { key: 'line', header: 'Line', render: (r) => r.line },
               { key: 'regNo', header: 'Reg. no.', render: (r) => <span className="mono">{r.regNo || '—'}</span> },
               { key: 'status', header: 'Result', render: (r) => <StatusChip tone={TONE[r.status]}>{r.status}</StatusChip> },
-              { key: 'detail', header: 'Detail', render: (r) => r.errors.length ? r.errors.join('; ') : r.status === 'OK' ? `${show(r.before)} → ${show(r.after)}` : 'No change' },
+              { key: 'detail', header: 'Detail', render: (r) => r.errors.length ? r.errors.join('; ') : r.status === 'OK' ? (r.before ? `${show(r.before)} → ${show(r.after)}` : `will add: ${show(r.after)}`) : r.after?.exists ? 'Already exists, skipped' : 'No change' },
             ]} />
             {preview.rowsShown < preview.summary.total && <div>Showing the first {preview.rowsShown} of {preview.summary.total} rows.</div>}
             <div className="kiu-row">
