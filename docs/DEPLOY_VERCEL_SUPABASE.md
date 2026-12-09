@@ -171,3 +171,23 @@ windows, opening hours and report days are campus wall-clock times.
 `apps/admin/vercel.json`, `apps/admin/.env.vercel` · `apps/student-portal/vercel.json`,
 `apps/student-portal/.env.vercel` · `apps/reader/vercel.json` ·
 `deploy/.env.vercel.example`, `deploy/gen-secrets-vercel.mjs` · `prisma/schema.prisma` (`directUrl`).
+
+## One project, one domain (Vercel Services)
+
+The same four parts also run as **one** Vercel project, `kiu-uscas` (https://kiu-uscas.vercel.app), configured by the root `vercel.json`:
+
+| Path | Service | Source |
+|---|---|---|
+| `/api/*` | `api` (Nest, as one function, region dub1) | `apps/api/api/index.js` |
+| `/wallet/` | `wallet` (student wallet) | `apps/student-portal`, built with `vite build --mode services` |
+| `/reader/` | `reader` | `apps/reader`, same |
+| `/` (everything else) | `admin` (staff console) | `apps/admin`, same |
+
+* No bindings: the apps are static pages whose browser code calls `/api` on the same domain; the API calls no other service.
+* The `services` build mode sets each app's base path (`/wallet/`, `/reader/`); service workers and manifests use paths relative to where they are served, and each worker leaves `/api/` and the other apps' paths alone.
+* Every service uses the **same** install command: the services share one install folder and build one after another, so a narrower install would prune packages an earlier service needs.
+* The `api` service's root is the repository root (`.`) with entrypoint `apps/api/api/index.js`: with root `apps/api`, the packaged function lacked its pnpm dependencies (`Cannot find module 'reflect-metadata'`).
+* Its production variables are the same as the API project's, all stored as *sensitive*. The project's Node.js version is 22.x.
+* **Sign-ins share the domain**: one browser holds one sign-in for the console, wallet and reader. Signing in to the wallet as a student on a staff computer signs the staff member out of the console. Use separate browser profiles, or the separate addresses (`kiu-uscas-admin`, `-wallet`, `-reader`, `-api`), which remain deployed.
+
+Deploy by hand: `VERCEL_ORG_ID=team_DfF3NsRlZ1MchsWf4UzHNCyM VERCEL_PROJECT_ID=prj_tHC70zMlAduT5bmmqQjg1Zy2zb5R vercel deploy --prod --yes` from the repo root. CI deploys it as the `unified` matrix entry.

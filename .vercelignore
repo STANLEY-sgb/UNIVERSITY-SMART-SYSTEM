@@ -5,6 +5,7 @@
 !.env.example
 # committed, non-secret: VITE_API_URL= (empty) for the `vercel` build mode of the admin and wallet apps
 !**/.env.vercel
+!**/.env.services
 **/.env.lan
 deploy/.env.*.local
 deploy/.env.production

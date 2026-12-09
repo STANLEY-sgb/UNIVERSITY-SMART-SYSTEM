@@ -1,9 +1,17 @@
 {
   "name": "KIU-USCAS Wallet",
   "short_name": "KIU Wallet",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0B1B3F",
   "theme_color": "#0B1B3F",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "scope": "./"
 }

@@ -4,7 +4,10 @@ import { defineConfig } from 'vitest/config';
 
 const src = (p: string) => fileURLToPath(new URL(`../../packages/${p}`, import.meta.url));
 
-export default defineConfig({
+// `--mode services`: one Vercel project, this app served under / (root vercel.json); other modes serve it at /.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'services' ? '/' : '/',
+  build: { outDir: mode === 'services' ? 'dist' : 'dist' },
   plugins: [react()],
   resolve: {
     alias: [
@@ -14,4 +17,4 @@ export default defineConfig({
     ],
   },
   test: { environment: 'node' },
-});
+}));

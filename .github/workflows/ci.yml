@@ -112,6 +112,8 @@ jobs:
           - { app: admin, project: prj_5y5CWSHkTpV9zQEUN4s4oCqTGuYo }
           - { app: wallet, project: prj_zp6rUHw74R0EPKPcGCCPRJ7FxDLo }
           - { app: reader, project: prj_Bmttg84lF15HVIG1e02rh3xbLbGa }
+          # all four as services on one domain (kiu-uscas.vercel.app): root vercel.json, Root Directory "."
+          - { app: unified, project: prj_tHC70zMlAduT5bmmqQjg1Zy2zb5R }
     env:
       VERCEL_ORG_ID: team_DfF3NsRlZ1MchsWf4UzHNCyM
       VERCEL_PROJECT_ID: ${{ matrix.project }}

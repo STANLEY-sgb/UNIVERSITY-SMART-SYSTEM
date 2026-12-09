@@ -1,0 +1,100 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": false
+  },
+  "regions": [
+    "dub1"
+  ],
+  "services": {
+    "api": {
+      "root": ".",
+      "framework": "express",
+      "entrypoint": "apps/api/api/index.js",
+      "installCommand": "pnpm --filter @kiu/api... --filter @kiu/admin... --filter @kiu/student-portal... --filter @kiu/reader... install --frozen-lockfile --ignore-scripts",
+      "buildCommand": "pnpm --filter @kiu/api... rebuild && pnpm db:generate && pnpm turbo run build --filter=@kiu/api",
+      "functions": {
+        "apps/api/api/index.js": {
+          "maxDuration": 30
+        }
+      }
+    },
+    "admin": {
+      "root": "apps/admin",
+      "framework": "vite",
+      "installCommand": "cd ../.. && pnpm --filter @kiu/api... --filter @kiu/admin... --filter @kiu/student-portal... --filter @kiu/reader... install --frozen-lockfile --ignore-scripts",
+      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kiu/admin && pnpm --filter @kiu/admin exec vite build --mode services",
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "wallet": {
+      "root": "apps/student-portal",
+      "framework": "vite",
+      "installCommand": "cd ../.. && pnpm --filter @kiu/api... --filter @kiu/admin... --filter @kiu/student-portal... --filter @kiu/reader... install --frozen-lockfile --ignore-scripts",
+      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kiu/student-portal && pnpm --filter @kiu/student-portal exec vite build --mode services",
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/wallet/(.*)",
+          "destination": "/wallet/index.html"
+        }
+      ]
+    },
+    "reader": {
+      "root": "apps/reader",
+      "framework": "vite",
+      "installCommand": "cd ../.. && pnpm --filter @kiu/api... --filter @kiu/admin... --filter @kiu/student-portal... --filter @kiu/reader... install --frozen-lockfile --ignore-scripts",
+      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kiu/reader && pnpm --filter @kiu/reader exec vite build --mode services",
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/reader/(.*)",
+          "destination": "/reader/index.html"
+        }
+      ]
+    }
+  },
+  "redirects": [
+    {
+      "source": "/wallet",
+      "destination": "/wallet/",
+      "permanent": true
+    },
+    {
+      "source": "/reader",
+      "destination": "/reader/",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/wallet/(.*)",
+      "destination": {
+        "service": "wallet"
+      }
+    },
+    {
+      "source": "/reader/(.*)",
+      "destination": {
+        "service": "reader"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "admin"
+      }
+    }
+  ]
+}

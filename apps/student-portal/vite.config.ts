@@ -5,7 +5,10 @@ import { defineConfig } from 'vitest/config';
 const src = (p: string) => fileURLToPath(new URL(`../../packages/${p}`, import.meta.url));
 
 // Browser-safe workspace packages are consumed from TypeScript source (no Node built-ins reach the bundle).
-export default defineConfig({
+// `--mode services`: one Vercel project, this app served under /wallet/ (root vercel.json); other modes serve it at /.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'services' ? '/wallet/' : '/',
+  build: { outDir: mode === 'services' ? 'dist/wallet' : 'dist' },
   plugins: [react()],
   resolve: {
     alias: [
@@ -17,4 +20,4 @@ export default defineConfig({
     ],
   },
   test: { environment: 'node' },
-});
+}));
