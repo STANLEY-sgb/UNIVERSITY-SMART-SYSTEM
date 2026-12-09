@@ -118,7 +118,7 @@ export function faceNeed(f: FaceMine | null): { tone: 'warn' | 'deny'; text: str
 export function FaceNeedBanner() {
   const { data } = useLoad<FaceMine>('/me/biometrics');
   const need = faceNeed(data);
-  return need ? <div data-testid="face-need-home"><Banner tone={need.tone}>{need.text} <a href="#/account">My face</a></Banner></div> : null;
+  return need ? <div data-testid="face-need-home"><Banner tone={need.tone}><p style={{ margin: 0 }}>{need.text} <a href="#/account">My face</a></p></Banner></div> : null;
 }
 
 /** "My face": see whether a face template exists and delete it at any time. Enrolment itself happens in person. */

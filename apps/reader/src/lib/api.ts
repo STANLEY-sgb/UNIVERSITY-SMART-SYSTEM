@@ -47,4 +47,9 @@ export class ReaderApi {
   }
   allowlist() { return this.call('GET', `/readers/${this.s.readerId}/allowlist`, undefined, 10_000); }
   uploadLogs(batch: { batchKey: string; entries: unknown[] }) { return this.call('POST', `/readers/${this.s.readerId}/logs`, batch, 15_000); }
+  /** Help for the operator; signed like every reader call, so only a provisioned device can use it. */
+  assistantIntro(operatorName?: string) { return this.call('GET', `/assistant/reader/intro${operatorName ? `?operatorName=${encodeURIComponent(operatorName)}` : ''}`, undefined, 15_000); }
+  assistantChat(messages: { role: 'user' | 'model'; text: string }[], operatorName?: string) {
+    return this.call('POST', '/assistant/reader/chat', { messages, ...(operatorName ? { operatorName } : {}) }, 30_000);
+  }
 }

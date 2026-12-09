@@ -10,6 +10,7 @@ import { EventsModule } from './modules/events/events.module';
 import { AccessModule } from './modules/access/access.module';
 import { BiometricsModule } from './modules/biometrics/biometrics.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { AssistantModule } from './modules/assistant/assistant.module';
 import { AlertsModule } from './modules/alerts/alerts.service';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -66,6 +67,7 @@ export function buildAppModule(env: Env = loadEnv()) {
       EventsModule,
       AccessModule,
       BiometricsModule,
+      AssistantModule,
     ],
     controllers: [HealthController],
     // Order matters: rate limit -> authenticate -> authorise (deny by default).

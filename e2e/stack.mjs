@@ -34,6 +34,7 @@ const env = {
   CORS_ORIGINS: 'http://localhost:3000,http://localhost:3001,http://localhost:3002',
   THROTTLE_DEFAULT_LIMIT: '100000', THROTTLE_LOGIN_LIMIT: '100000', THROTTLE_READER_LIMIT: '100000', THROTTLE_READER_IP_LIMIT: '100000',
   OFFLINE_CACHE_TTL_MINUTES: '30', SEED_DEMO_ACCOUNTS: 'true',
+  GEMINI_API_KEY: '', // browser tests use the assistant's basic mode; never call the real model from CI
 };
 
 const sh = (cmd, args, opts = {}) => {

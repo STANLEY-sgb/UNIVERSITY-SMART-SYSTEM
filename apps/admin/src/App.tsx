@@ -1,4 +1,4 @@
-import { Banner, Button, Skeleton } from '@kiu/ui';
+import { AssistantPanel, Banner, Button, Skeleton, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
 import { Activity, Bell, CreditCard, GraduationCap, LogOut, Menu, Radio, ScrollText, ShieldCheck, Users as UsersIcon, X, ClipboardList, Wallet, BookOpen, Building2, Utensils, CalendarDays, Upload, BarChart3, FileCheck2, ScanFace, Settings as SettingsIcon, ShieldAlert, Landmark } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api } from './lib/api';
@@ -33,6 +33,9 @@ const PAGES: Record<string, (me: Me) => ReactNode> = {
   '/rules': (me) => <Rules me={me} />, '/finance': (me) => <Finance me={me} />, '/library': (me) => <Library me={me} />, '/hostels': (me) => <Hostels me={me} />, '/meals': (me) => <Meals me={me} />, '/timetable': (me) => <Timetable me={me} />, '/imports': (me) => <Imports me={me} />, '/reports': (me) => <Reports me={me} />, '/exams': (me) => <Exams me={me} />, '/face': (me) => <Biometrics me={me} />, '/settings': () => <Settings />, '/overrides': (me) => <Overrides me={me} />, '/logs': () => <Logs />, '/alerts': (me) => <Alerts me={me} />, '/audit': () => <Audit />, '/users': (me) => <Users me={me} />,
 };
 const ROUTES = ROUTE_META.map((m) => ({ ...m, icon: ICONS[m.path], render: PAGES[m.path]! }));
+
+const assistantIntro = () => api<AssistantIntro>('GET', '/assistant/intro');
+const assistantSend = (messages: AssistantTurn[]) => api<AssistantReply>('POST', '/assistant/chat', { messages });
 
 const hash = () => location.hash.slice(1) || '/';
 
@@ -89,6 +92,7 @@ export function App() {
             : <Banner tone="warn">Your account has no console permissions yet. Ask an administrator.</Banner>}
         </main>
       </div>
+      <AssistantPanel key={me.id} intro={assistantIntro} send={assistantSend} />
       {menu && <div className="kiu-backdrop" style={{ zIndex: 30 }} aria-hidden onClick={() => setMenu(false)} />}
     </div>
   );

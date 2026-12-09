@@ -1,6 +1,6 @@
 # KIU Smart Card System: User Guide
 
-This guide explains how to use the live system: the **admin console** (staff), the **student wallet** (students) and the **reader** (gates, halls, desks). It also gives a checklist you can follow to test every section yourself. For who-gets-in-how and the end-to-end flow with screenshots of every screen, see [WORKFLOW.md](WORKFLOW.md).
+This guide explains how to use the live system: the **admin console** (staff), the **student wallet** (students) and the **reader** (gates, halls, desks). It also gives a checklist you can follow to test every section yourself. For who-gets-in-how and the end-to-end flow with screenshots of every screen, see [WORKFLOW.md](WORKFLOW.md). Every app also has a built-in help assistant (**Ask KIU Assistant**, bottom right): see [ASSISTANT.md](ASSISTANT.md).
 
 | App | Live address | Who uses it |
 |---|---|---|
@@ -236,6 +236,7 @@ If any step does not behave as described, note the step number and what you saw.
 
 ## 11. Known limitations (honest list)
 
+* **The KIU Assistant needs a Gemini API key for AI answers.** Without one it gives basic answers (the person's own situation plus the matching how-to). It explains; it cannot change records. See [ASSISTANT.md](ASSISTANT.md).
 * **No email delivery yet.** The system has a "forgot password" step, but no mail server is connected, so reset codes are not delivered. Until one is configured, a forgotten password must be reset by the system owner directly.
 * **Face verification is a prototype.** It compares simple brightness patterns. It is not real face recognition and not spoof-proof.
 * **Policy values are placeholders** (fees %, fine limit, meal times) until the university confirms them.

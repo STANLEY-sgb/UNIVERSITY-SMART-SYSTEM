@@ -118,10 +118,11 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       const style = getComputedStyle(el);
       if (r.width === 0 || r.height === 0 || style.visibility === 'hidden' || style.display === 'none') continue;
       const label = (el.getAttribute('aria-label') ?? el.textContent ?? el.id ?? el.tagName).trim().slice(0, 30);
-      if (r.height < 43.5) problems.push(`target too short (${Math.round(r.height)}px): ${label}`);
+      // links inside a sentence are exempt from the 44px rule (WCAG 2.5.8 inline exception); controls are not
+      const inline = el.tagName === 'A' && !!el.closest('p');
+      if (r.height < 43.5 && !inline) problems.push(`target too short (${Math.round(r.height)}px): ${label}`);
       if (r.right > window.innerWidth + 1 || r.left < -1) problems.push(`target off-screen: ${label}`);
-      // inline links inside paragraphs are exempt from the 44px width rule; controls are not
-      if (r.width < 43.5 && !(el.tagName === 'A' && el.closest('p'))) problems.push(`target too narrow (${Math.round(r.width)}px): ${label}`);
+      if (r.width < 43.5 && !inline) problems.push(`target too narrow (${Math.round(r.width)}px): ${label}`);
     }
     return problems;
   });

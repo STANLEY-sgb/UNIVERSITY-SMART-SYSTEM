@@ -1,4 +1,4 @@
-import { Banner, Card, Nav, Skeleton, type NavItem } from '@kiu/ui';
+import { AssistantPanel, Banner, Card, Nav, Skeleton, type AssistantIntro, type AssistantReply, type AssistantTurn, type NavItem } from '@kiu/ui';
 import { Bell, History, Home, ShieldCheck, User, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from './lib/api';
@@ -6,6 +6,9 @@ import { CardPage } from './pages/Card';
 import { AccessPage, AccountPage, FaceNeedBanner, HistoryPage, Login, NotificationsPage, Register } from './pages/Pages';
 
 interface Me { id: string; email: string; displayName: string; userType: string; student: { id: string; regNo: string; fullName: string } | null }
+
+const assistantIntro = () => api<AssistantIntro>('GET', '/assistant/intro');
+const assistantSend = (messages: AssistantTurn[]) => api<AssistantReply>('POST', '/assistant/chat', { messages });
 
 const ROUTES = ['/', '/card', '/access', '/history', '/notifications', '/account'] as const;
 const route = () => (ROUTES as readonly string[]).includes(location.hash.slice(1)) ? location.hash.slice(1) : '/';
@@ -70,6 +73,7 @@ export function App() {
         {path === '/notifications' && <><h1>Notifications</h1><NotificationsPage onRead={loadUnread} /></>}
         {path === '/account' && <><h1>Account</h1><AccountPage me={me} onLogout={() => void logout()} /></>}
       </main>
+      <AssistantPanel key={me.id} lift intro={assistantIntro} send={assistantSend} />
     </>
   );
 }

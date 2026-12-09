@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { ROUTE_META } from '../../apps/admin/src/lib/nav';
+import { ROUTE_META } from '../../packages/shared/src/console-pages';
 import { ADMIN_URL, PASSWORD, READER, WALLET, adminUiLogin, issueCard, operatorToken, provisionReader, readerSetup, retireCards, scan, settle, student, walletLogin, walletToken } from '../tests/helpers';
 
 const OUT = path.resolve(__dirname, '../../docs/screenshots');

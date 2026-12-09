@@ -1,5 +1,5 @@
 import { OfflineEngine, type SignedManifest } from '@kiu/offline-core';
-import { Banner, Button, Card, EmptyState, ResultPanel, Segmented, StatusChip } from '@kiu/ui';
+import { AssistantPanel, Banner, Button, Card, EmptyState, ResultPanel, Segmented, StatusChip, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
 import { CloudOff, RefreshCw, Volume2, VolumeX, Wifi } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaceScan, type FaceOutcome } from './components/FaceScan';
@@ -172,6 +172,19 @@ export function App() {
     }
   };
 
+  const assistantIntro = useCallback(async (name?: string): Promise<AssistantIntro> => {
+    if (!api) throw new Error('Reader is not connected.');
+    const res = await api.assistantIntro(name).catch(() => { throw new Error('No connection to the server.'); });
+    if (res.status !== 200) throw new Error(res.body?.message ?? `The assistant is unavailable (HTTP ${res.status}).`);
+    return res.body;
+  }, [api]);
+  const assistantSend = useCallback(async (messages: AssistantTurn[], name?: string): Promise<AssistantReply> => {
+    if (!api) throw new Error('Reader is not connected.');
+    const res = await api.assistantChat(messages, name).catch(() => { throw new Error('No connection to the server. The assistant needs internet.'); });
+    if (res.status !== 200) throw new Error(res.body?.message ?? `The assistant is unavailable (HTTP ${res.status}).`);
+    return res.body;
+  }, [api]);
+
   const disconnect = async () => { await settingsDb.clear(); setCfg(null); setManifest(null); setShown(null); setEvents([]); setQueued(0); };
 
   if (cfg === undefined) return <main className="kiu-page"><p>Loading…</p></main>;
@@ -270,6 +283,7 @@ export function App() {
           </div>
         </details>
       </div>
+      <AssistantPanel askName intro={assistantIntro} send={assistantSend} />
     </main>
   );
 }

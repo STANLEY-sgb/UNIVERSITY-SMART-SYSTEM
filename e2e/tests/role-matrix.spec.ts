@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { MFA_REQUIRED_ROLES, ROLE_DEFINITIONS, type PermissionCode } from '@kiu/shared';
-import { ROUTE_META, visibleRoutes } from '../../apps/admin/src/lib/nav';
+import { ROUTE_META, visibleRoutes } from '../../packages/shared/src/console-pages';
 import { ADMIN_URL, API, PASSWORD, adminUiLogin } from './helpers';
 
 const { authenticator } = createRequire(path.resolve(__dirname, '../../apps/api/package.json'))('otplib') as typeof import('otplib');

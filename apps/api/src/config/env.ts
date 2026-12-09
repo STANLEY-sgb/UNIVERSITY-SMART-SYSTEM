@@ -32,6 +32,10 @@ const schema = z.object({
   THROTTLE_READER_LIMIT: z.coerce.number().int().min(1).default(600), // requests / minute / reader key (spec: >=20 students/min x ~3 calls)
   THROTTLE_READER_IP_LIMIT: z.coerce.number().int().min(1).default(6000), // ceiling per IP for all reader traffic (bounds spoofed key ids)
   SEED_DEMO_ACCOUNTS: bool,
+  /** Google Gemini key for the in-app assistant. Without it the assistant answers in basic mode from the system's own data. */
+  GEMINI_API_KEY: z.string().optional().transform((v) => v?.trim() || undefined),
+  GEMINI_MODEL: z.string().regex(/^[\w.-]{3,64}$/).default('gemini-2.5-flash'),
+  GEMINI_API_BASE: z.string().url().default('https://generativelanguage.googleapis.com'),
 });
 
 export type Env = z.infer<typeof schema>;

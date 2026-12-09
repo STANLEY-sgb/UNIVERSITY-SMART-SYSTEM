@@ -296,3 +296,49 @@ details[open] > summary::before { transform: rotate(45deg); }
 .kiu-chart-axis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kiu-chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
 .kiu-chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+/* KIU Assistant (AssistantPanel in assistant.tsx) */
+.kiu-ai-fab { position: fixed; right: 16px; bottom: calc(16px + var(--safe-b, 0px)); z-index: 25; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--navy); color: #fff; font: 600 .92rem var(--font-head); box-shadow: var(--shadow-lg); cursor: pointer; }
+.kiu-ai-fab:hover { background: var(--navy-2); }
+.kiu-ai-fab svg { color: var(--gold); }
+.kiu-ai { position: fixed; z-index: 45; right: 16px; bottom: 16px; width: min(400px, calc(100vw - 32px)); height: min(620px, calc(100dvh - 32px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden; }
+.kiu-ai-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; background: var(--navy); color: #fff; }
+.kiu-ai-head h2 { margin: 0; font-size: 1rem; color: #fff; }
+.kiu-ai-head .kiu-iconbtn { margin-left: auto; background: transparent; color: #fff; border-color: rgba(255, 255, 255, .3); }
+.kiu-ai-sub { display: block; font-size: .76rem; color: #C9D4EA; }
+.kiu-ai-avatar { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--gold); color: var(--navy); }
+.kiu-ai-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--canvas); }
+.kiu-ai-msg { max-width: 88%; padding: 10px 13px; border-radius: 14px; font-size: .93rem; line-height: 1.45; overflow-wrap: anywhere; }
+.kiu-ai-msg.model { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.kiu-ai-msg.user { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.kiu-ai-msg p { margin: 0 0 .5em; } .kiu-ai-msg p:last-child { margin-bottom: 0; }
+.kiu-ai-msg ul, .kiu-ai-msg ol { margin: .25em 0 .5em; padding-left: 1.25em; } .kiu-ai-msg li { margin: .15em 0; }
+.kiu-ai-msg code { font-size: .85em; background: var(--muted); padding: 1px 4px; border-radius: 4px; }
+.kiu-ai-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.kiu-ai-chips button { min-height: 40px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--primary); font: 600 .84rem var(--font-head); cursor: pointer; text-align: left; }
+.kiu-ai-chips button:hover { border-color: var(--primary); background: var(--primary-soft); }
+.kiu-ai-typing { display: inline-flex; gap: 4px; padding: 14px 16px; }
+.kiu-ai-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); opacity: .4; animation: kiu-ai-dot 1s infinite ease-in-out; }
+.kiu-ai-typing i:nth-child(2) { animation-delay: .15s; } .kiu-ai-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes kiu-ai-dot { 50% { opacity: 1; transform: translateY(-3px); } }
+.kiu-ai-input { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--surface); }
+.kiu-ai-input textarea { flex: 1; min-height: 44px; max-height: 120px; resize: none; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; font: inherit; color: var(--text); background: var(--surface); field-sizing: content; }
+.kiu-ai-input textarea:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29, 78, 216, .18); }
+.kiu-ai-input .kiu-btn { width: 44px; padding: 0; flex: none; }
+.kiu-ai-foot { margin: 0; padding: 0 12px 10px; font-size: .72rem; color: var(--text-2); background: var(--surface); }
+.kiu-ai-name { padding: 20px 16px; display: grid; gap: 10px; align-content: start; flex: 1; background: var(--canvas); }
+.kiu-ai-name p { margin: 0; }
+.kiu-ai-label { font-weight: 600; font-size: .9rem; }
+@media (max-width: 639px) {
+  .kiu-ai { inset: 0; width: auto; height: auto; border-radius: 0; border: 0; }
+  .kiu-ai-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .kiu-ai-fab { width: 56px; height: 56px; padding: 0; justify-content: center; }
+}
+/* the wallet tab bar sits at the bottom below 1024px */
+@media (max-width: 1023px) {
+  .kiu-ai-fab[data-lift="true"] { bottom: calc(74px + var(--safe-b, 0px)); }
+  body:has(.kiu-ai-fab[data-lift="true"]) .kiu-page { padding-bottom: calc(150px + var(--safe-b)); }
+}
+/* room at the end of the page so the button never covers the last line */
+body:has(.kiu-ai-fab:not([data-lift="true"])) :is(.kiu-main, .kiu-page) { padding-bottom: 88px; }
+@media (prefers-reduced-motion: reduce) { .kiu-ai-typing i { animation: none; opacity: .7; } }
