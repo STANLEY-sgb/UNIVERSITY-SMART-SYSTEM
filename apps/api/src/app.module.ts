@@ -1,9 +1,10 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { ENV, Env, loadEnv } from './config/env';
+import { IdempotencyInterceptor } from './common/idempotency.interceptor';
 import { EnvModule } from './config/env.module';
 import { PrismaModule } from './prisma/prisma.service';
 import { EventsModule } from './modules/events/events.module';
@@ -75,6 +76,8 @@ export function buildAppModule(env: Env = loadEnv()) {
       { provide: APP_GUARD, useClass: ThrottlerGuard },
       { provide: APP_GUARD, useClass: AuthGuard },
       { provide: APP_GUARD, useClass: PermissionsGuard },
+      // after the guards, so only an authenticated, authorised write is recorded
+      { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     ],
   })
   class AppModule implements NestModule {

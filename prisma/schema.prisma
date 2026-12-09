@@ -1167,3 +1167,19 @@ model SystemSetting {
 
   @@map("system_settings")
 }
+
+// Replay protection for writes: a console change made offline is sent again until it gets an answer, so the same
+// Idempotency-Key must never apply twice. The stored answer is returned for repeats. Rows older than 7 days are pruned.
+model IdempotencyKey {
+  userId     String   @map("user_id") @db.Uuid
+  key        String
+  method     String
+  path       String
+  statusCode Int?     @map("status_code") // null while the first request is still running
+  body       Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}

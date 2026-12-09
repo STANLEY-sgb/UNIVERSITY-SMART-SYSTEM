@@ -1,7 +1,7 @@
-import { AssistantPanel, Banner, Card, Nav, Skeleton, type AssistantIntro, type AssistantReply, type AssistantTurn, type NavItem } from '@kiu/ui';
+import { AssistantPanel, Banner, Card, Nav, OfflineBar, SYNCED_EVENT, Skeleton, type AssistantIntro, type AssistantReply, type AssistantTurn, type NavItem } from '@kiu/ui';
 import { Bell, History, Home, ShieldCheck, User, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api } from './lib/api';
+import { api, offline } from './lib/api';
 import { CardPage } from './pages/Card';
 import { AccessPage, AccountPage, FaceNeedBanner, HistoryPage, Login, NotificationsPage, Register } from './pages/Pages';
 
@@ -20,13 +20,21 @@ export function App() {
   const [signedOutView, setSignedOutView] = useState<'login' | 'register'>('login');
 
   const loadMe = useCallback(async () => {
-    try { setMe(await api<Me>('GET', '/auth/me')); }
-    catch (e) { setMe(e instanceof ApiError && e.status === 401 ? null : null); }
+    // offline this is the copy saved on the phone, so a signed-in student still sees their card
+    try { const m = await api<Me>('GET', '/auth/me'); offline.setOwner(m.id); setMe(m); }
+    catch { setMe(null); }
   }, []);
   const loadUnread = useCallback(() => { api<{ unread: number }>('GET', '/me/notifications?pageSize=1').then((r) => setUnread(r.unread)).catch(() => undefined); }, []);
 
   useEffect(() => { void loadMe(); }, [loadMe]);
   useEffect(() => { if (me) loadUnread(); }, [me, loadUnread]);
+  // back online, or saved changes sent: refresh the details from the server
+  useEffect(() => {
+    const again = () => { void loadMe(); loadUnread(); };
+    window.addEventListener('online', again);
+    window.addEventListener(SYNCED_EVENT, again);
+    return () => { window.removeEventListener('online', again); window.removeEventListener(SYNCED_EVENT, again); };
+  }, [loadMe, loadUnread]);
   useEffect(() => {
     const on = () => setPath(route());
     window.addEventListener('hashchange', on);
@@ -49,12 +57,13 @@ export function App() {
     { to: '/notifications', label: unread ? `Alerts (${unread})` : 'Alerts', icon: <Bell size={20} aria-hidden /> },
     { to: '/account', label: 'Account', icon: <User size={20} aria-hidden /> },
   ];
-  const logout = async () => { await api('POST', '/auth/logout', {}).catch(() => undefined); setMe(null); };
+  const logout = async () => { await api('POST', '/auth/logout', {}).catch(() => undefined); await offline.forget(); setMe(null); };
 
   return (
     <>
       <Nav items={items} current={path} onNavigate={go} />
       <main className="kiu-page">
+        <OfflineBar offlineNote="Your card's QR code still works offline." onSync={() => void offline.syncNow()} onDismiss={(id) => void offline.dismiss(id)} />
         {path === '/' && (
           <div className="kiu-stack">
             <h1>Hello, {(me.student?.fullName ?? me.displayName).split(' ')[0]}</h1>

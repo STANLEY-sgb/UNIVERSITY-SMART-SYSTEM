@@ -117,7 +117,7 @@ test.describe('compulsory enrolment through the console and the wallet (real bro
   test('demo 12: the pending list drives enrolment, an exemption removes a student from it, and the student sees the requirement', async ({ page, browser }) => {
     await adminUiLogin(page);
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Face verification' }).click();
-    await expect(page.getByText('Enrolment is compulsory for every student')).toBeVisible();
+    await expect(page.getByText('Enrolment is compulsory for every student; students who cannot')).toBeVisible(); // the policy banner, not the notice's "Face enrolment is…"
     const pending = page.getByTestId('face-pending');
     await expect(pending.getByTestId('face-pending-summary')).toContainText('still to enrol');
     await expect(pending.getByTestId('face-pending-summary')).toContainText('Compulsory');

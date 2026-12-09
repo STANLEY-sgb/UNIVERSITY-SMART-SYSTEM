@@ -1,9 +1,9 @@
 {
-  "name": "KIU-USCAS Reader (prototype)",
+  "name": "KIU-USCAS Reader",
   "short_name": "KIU Reader",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FFD21C",
-  "theme_color": "#FFD21C",
+  "background_color": "#0B1B3F",
+  "theme_color": "#0B1B3F",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

@@ -1,7 +1,11 @@
 /**
  * Cookie-session API client for browsers: HttpOnly cookies carry the tokens (never readable by this script),
  * and unsafe requests echo the double-submit CSRF cookie in X-CSRF-Token.
+ * Offline-first: the student's own records are kept on the phone, so the card, access and history open with no
+ * connection (the QR code is signed on the phone itself and never needs the network).
  */
+import { createOfflineClient } from '@kiu/ui';
+
 export const BASE_URL: string = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000';
 
 export class ApiError extends Error {
@@ -10,11 +14,11 @@ export class ApiError extends Error {
 
 const csrf = () => document.cookie.split('; ').find((c) => c.startsWith('kiu_csrf='))?.split('=')[1] ?? '';
 
-async function raw(method: string, path: string, body?: unknown): Promise<Response> {
+async function raw(method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<Response> {
   const unsafe = method !== 'GET';
   return fetch(`${BASE_URL}/api/v1${path}`, {
     method, credentials: 'include',
-    headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(unsafe ? { 'X-CSRF-Token': csrf() } : {}) },
+    headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(unsafe ? { 'X-CSRF-Token': csrf() } : {}), ...extra },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
 }
@@ -25,13 +29,17 @@ async function refresh(): Promise<boolean> {
   return refreshing;
 }
 
-export async function api<T = any>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-  let res = await raw(method, path, body);
-  // Access tokens are short-lived: transparently rotate once on an expired/invalid token.
-  if (res.status === 401 && !path.startsWith('/auth/') && (await refresh())) res = await raw(method, path, body);
-  if (res.status === 204) return undefined as T;
-  const text = await res.text();
-  const json = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(res.status, json?.code ?? 'ERROR', json?.message ?? `Request failed (${res.status})`, json?.details);
-  return json as T;
+export const offline = createOfflineClient({
+  dbName: 'kiu-wallet-offline',
+  send: raw,
+  refresh,
+  toError: (status, json) => new ApiError(status, json?.code ?? 'ERROR', json?.message ?? `Request failed (${status})`, json?.details),
+  offlineError: (message) => new ApiError(0, 'OFFLINE', message),
+  // Marking notifications read can wait. Reporting a card lost, activating and signing in must reach the server now.
+  queueLabel: (method, path) => (method === 'POST' && path === '/me/notifications/read-all' ? 'Mark notifications read' : null),
+  maxAgeMs: 30 * 24 * 3600_000,
+});
+
+export function api<T = any>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  return offline.request<T>(method, path, body);
 }

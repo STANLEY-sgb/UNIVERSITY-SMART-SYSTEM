@@ -19,7 +19,7 @@ export function configureApp(app: INestApplication, env: Env): void {
   app.enableCors({
     origin: env.CORS_ORIGINS,
     credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Token-Delivery', 'X-Request-Id', 'X-Reader-Key-Id', 'X-Timestamp', 'X-Nonce', 'X-Signature'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Token-Delivery', 'X-Request-Id', 'X-Reader-Key-Id', 'X-Timestamp', 'X-Nonce', 'X-Signature', 'Idempotency-Key'],
     maxAge: 86_400, // cache preflights: browser readers have only ~800 ms before the offline policy applies
     exposedHeaders: ['X-Request-Id'],
   });

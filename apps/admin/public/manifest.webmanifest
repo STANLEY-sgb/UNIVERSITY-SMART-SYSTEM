@@ -1,0 +1,9 @@
+{
+  "name": "KIU Smart Card Console",
+  "short_name": "KIU Console",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1B3F",
+  "theme_color": "#0B1B3F",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

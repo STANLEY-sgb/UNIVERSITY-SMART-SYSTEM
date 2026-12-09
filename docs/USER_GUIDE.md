@@ -1,6 +1,6 @@
 # KIU Smart Card System: User Guide
 
-This guide explains how to use the live system: the **admin console** (staff), the **student wallet** (students) and the **reader** (gates, halls, desks). It also gives a checklist you can follow to test every section yourself. For who-gets-in-how and the end-to-end flow with screenshots of every screen, see [WORKFLOW.md](WORKFLOW.md). Every app also has a built-in help assistant (**Ask KIU Assistant**, bottom right): see [ASSISTANT.md](ASSISTANT.md).
+This guide explains how to use the live system: the **admin console** (staff), the **student wallet** (students) and the **reader** (gates, halls, desks). It also gives a checklist you can follow to test every section yourself. For who-gets-in-how and the end-to-end flow with screenshots of every screen, see [WORKFLOW.md](WORKFLOW.md). Every app also has a built-in help assistant (**Ask KIU Assistant**, bottom right): see [ASSISTANT.md](ASSISTANT.md). All three apps keep working without internet and sync automatically when it returns: see [OFFLINE.md](OFFLINE.md).
 
 | App | Live address | Who uses it |
 |---|---|---|
@@ -112,11 +112,18 @@ reg_no,full_name,programme_code,year_of_study,email
 ## 5. The student wallet
 
 ### 5.1 First time: create an account and activate the card
-1. On the phone, open the wallet address and choose **Create your account**.
+**Before you start:** Registry must have registered you (you have a registration number), and you need a smartphone with Chrome (Android) or Safari (iPhone). Nothing to download from an app store.
+
+1. On the phone, open **https://kiu-uscas-wallet.vercel.app** and choose **Create your account**.
 2. Enter the **registration number**, the **university email** (the one Registry has, if any) and a password (12+ characters).
-3. Collect the **activation code** from the card office (staff press **Issue card**; the code is valid for 72 hours and shown only once).
-4. Open **My card**, type the activation code and press **Activate on this device**.
-5. The card appears with a **QR code that changes every 30 seconds**. Done.
+3. **Install it on the home screen** so it opens like an app, even offline: Android Chrome → menu ⋮ → **Add to Home screen**; iPhone Safari → Share → **Add to Home Screen**.
+4. Go to the **card office** in person. Staff press **Issue card** and give you an **activation code** (valid 72 hours, works once).
+5. Open **My card**, type the activation code and press **Activate on this device**. The card is now tied to this phone.
+6. The card appears with a **QR code that changes every 30 seconds**. Show it at any reader. Done.
+
+Stuck at any step? Press **Ask KIU Assistant** (bottom right): it knows your records and tells you exactly what to do and which office to visit.
+
+**No internet?** The wallet still opens, shows your card and makes fresh QR codes; readers can check them offline too. See [OFFLINE.md](OFFLINE.md) for what works offline in each app.
 
 ### 5.2 Everyday use
 | Tab | What it shows |

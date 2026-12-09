@@ -1,7 +1,7 @@
-import { AssistantPanel, Banner, Button, Skeleton, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
+import { AssistantPanel, Banner, Button, OfflineBar, Skeleton, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
 import { Activity, Bell, CreditCard, GraduationCap, LogOut, Menu, Radio, ScrollText, ShieldCheck, Users as UsersIcon, X, ClipboardList, Wallet, BookOpen, Building2, Utensils, CalendarDays, Upload, BarChart3, FileCheck2, ScanFace, Settings as SettingsIcon, ShieldAlert, Landmark } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { api } from './lib/api';
+import { api, offline } from './lib/api';
 import { can, type Me } from './lib/auth';
 import { ROUTE_META } from './lib/nav';
 import { Cards } from './pages/Cards';
@@ -44,7 +44,8 @@ export function App() {
   const [path, setPath] = useState(hash());
   const [menu, setMenu] = useState(false);
 
-  const load = useCallback(async () => { try { setMe(await api<Me>('GET', '/auth/me')); } catch { setMe(null); } }, []);
+  // offline, /auth/me comes from this device's saved copy, so a signed-in officer keeps working
+  const load = useCallback(async () => { try { const m = await api<Me>('GET', '/auth/me'); offline.setOwner(m.id); setMe(m); } catch { setMe(null); } }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const on = () => { setPath(hash()); setMenu(false); };
@@ -84,9 +85,10 @@ export function App() {
               <span className="muted" style={{ fontSize: '.76rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.roles.map((r) => r.replace(/_/g, ' ').toLowerCase().replace(/w/g, (c) => c.toUpperCase())).join(', ')}</span>
             </span>
           </div>
-          <Button variant="secondary" aria-label="Sign out" data-testid="signout" onClick={async () => { await api('POST', '/auth/logout', {}).catch(() => undefined); setMe(null); }}><LogOut size={16} aria-hidden /><span className="kiu-hide-sm">Sign out</span></Button>
+          <Button variant="secondary" aria-label="Sign out" data-testid="signout" onClick={async () => { await api('POST', '/auth/logout', {}).catch(() => undefined); await offline.forget(); setMe(null); }}><LogOut size={16} aria-hidden /><span className="kiu-hide-sm">Sign out</span></Button>
         </header>
         <main className="kiu-main" id="main">
+          <OfflineBar onSync={() => void offline.syncNow()} onDismiss={(id) => void offline.dismiss(id)} />
           {current ? current.render(me)
             : fallback ? <Banner tone="warn">You do not have access to that page. <a href={`#${fallback.path}`}>Go to {fallback.label}</a>.</Banner>
             : <Banner tone="warn">Your account has no console permissions yet. Ask an administrator.</Banner>}

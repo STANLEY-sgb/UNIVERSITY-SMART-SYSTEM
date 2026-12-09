@@ -342,3 +342,14 @@ details[open] > summary::before { transform: rotate(45deg); }
 /* room at the end of the page so the button never covers the last line */
 body:has(.kiu-ai-fab:not([data-lift="true"])) :is(.kiu-main, .kiu-page) { padding-bottom: 88px; }
 @media (prefers-reduced-motion: reduce) { .kiu-ai-typing i { animation: none; opacity: .7; } }
+
+/* Offline banner (OfflineBar in offline.tsx) */
+.kiu-offline { display: grid; gap: 8px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid #F5D77A; border-left: 4px solid var(--gold); border-radius: 10px; background: var(--gold-soft); color: var(--ink); }
+.kiu-offline p { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; font-size: .92rem; }
+.kiu-offline p > span { flex: 1 1 220px; min-width: 0; }
+.kiu-offline p > svg { flex: none; }
+.kiu-offline .failed { padding-top: 8px; border-top: 1px solid #F5D77A; color: #8A1C1C; }
+.kiu-offline .kiu-btn { min-height: 44px; }
+.kiu-spin { animation: kiu-spin 1s linear infinite; }
+@keyframes kiu-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kiu-spin { animation: none; } }

@@ -1,5 +1,5 @@
-/* App-shell cache so the reader UI still loads when the network is down. API calls are never cached. */
-const CACHE = 'kiu-wallet-shell-v1';
+/* App-shell cache so the wallet still loads with no network. The card, QR key and records are kept in IndexedDB by the app. */
+const CACHE = 'kiu-wallet-shell-v2';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg']))); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

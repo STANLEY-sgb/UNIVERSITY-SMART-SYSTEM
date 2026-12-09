@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SYNCED_EVENT } from '@kiu/ui';
 import { BASE_URL, api } from './api';
 
 export interface Loaded<T> { data: T | null; error: string | null; loading: boolean; reload: () => void }
@@ -12,6 +13,13 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}): 
   const first = useRef(true);
 
   useEffect(() => { first.current = true; setData(null); }, [path]);
+  // reload when the connection returns or saved offline changes reach the server, so the page shows the real state
+  useEffect(() => {
+    const again = () => setTick((t) => t + 1);
+    window.addEventListener(SYNCED_EVENT, again);
+    window.addEventListener('online', again);
+    return () => { window.removeEventListener(SYNCED_EVENT, again); window.removeEventListener('online', again); };
+  }, []);
   useEffect(() => {
     if (path === null) return;
     let alive = true;

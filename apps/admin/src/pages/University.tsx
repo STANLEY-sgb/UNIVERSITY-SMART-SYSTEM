@@ -1,4 +1,4 @@
-import { Banner, Button, Card, DataTable, Field, Modal, Pager, Skeleton, StatusChip, TextArea } from '@kiu/ui';
+import { Banner, Button, Card, DataTable, Field, Modal, Pager, QUEUED, Skeleton, StatusChip, TextArea, isQueued } from '@kiu/ui';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
@@ -114,14 +114,15 @@ export function Library({ me }: { me: Me }) {
   const lendBook = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setFormErr(null); setNotice(null);
     try {
-      await api('POST', '/library/loans', { regNo: lend.regNo.trim(), itemRef: lend.itemRef.trim(), title: lend.title.trim() });
-      setNotice(`Loan recorded for ${lend.regNo.trim().toUpperCase()}.`); setLend({ regNo: '', itemRef: '', title: '' }); reload();
+      const r = await api('POST', '/library/loans', { regNo: lend.regNo.trim(), itemRef: lend.itemRef.trim(), title: lend.title.trim() });
+      setNotice(isQueued(r) ? `Loan for ${lend.regNo.trim().toUpperCase()} saved on this device. It will be recorded when the connection returns.` : `Loan recorded for ${lend.regNo.trim().toUpperCase()}.`); setLend({ regNo: '', itemRef: '', title: '' }); reload();
     } catch (x) { setFormErr(errText(x)); } finally { setBusy(false); }
   };
   const giveBack = async (l: LoanRow) => {
     setFormErr(null); setNotice(null);
     try {
-      const r = await api<{ overdueItemsNow: number }>('POST', `/library/loans/${l.id}/return`, {});
+      const r = await api<{ overdueItemsNow: number } | typeof QUEUED>('POST', `/library/loans/${l.id}/return`, {});
+      if (isQueued(r)) { setNotice(`${l.student.regNo}: return saved on this device. It will be recorded when the connection returns.`); return; }
       setNotice(r.overdueItemsNow === 0 ? `${l.student.regNo}: all overdue items cleared. Borrowing is open again.` : `${l.student.regNo}: ${r.overdueItemsNow} overdue item(s) remain.`);
       reload();
     } catch (x) { setFormErr(errText(x)); }
