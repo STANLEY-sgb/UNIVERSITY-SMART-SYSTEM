@@ -4,8 +4,8 @@ import { ENV, Env } from '../../config/env';
 /** One part of a Gemini message: text, a function call from the model, or our answer to it. */
 export interface GeminiPart {
   text?: string;
-  functionCall?: { name: string; args?: Record<string, unknown> };
-  functionResponse?: { name: string; response: Record<string, unknown> };
+  functionCall?: { name: string; args?: Record<string, unknown>; id?: string };
+  functionResponse?: { name: string; response: Record<string, unknown>; id?: string };
   [other: string]: unknown; // e.g. thoughtSignature, echoed back untouched
 }
 export interface GeminiContent { role: 'user' | 'model'; parts: GeminiPart[] }

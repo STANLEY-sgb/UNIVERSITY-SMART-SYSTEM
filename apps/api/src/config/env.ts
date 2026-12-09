@@ -34,7 +34,7 @@ const schema = z.object({
   SEED_DEMO_ACCOUNTS: bool,
   /** Google Gemini key for the in-app assistant. Without it the assistant answers in basic mode from the system's own data. */
   GEMINI_API_KEY: z.string().optional().transform((v) => v?.trim() || undefined),
-  GEMINI_MODEL: z.string().regex(/^[\w.-]{3,64}$/).default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().regex(/^[\w.-]{3,64}$/).default('gemini-3.5-flash'),
   GEMINI_API_BASE: z.string().url().default('https://generativelanguage.googleapis.com'),
 });
 

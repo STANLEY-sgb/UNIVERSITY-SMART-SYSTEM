@@ -34,7 +34,8 @@ const env = {
   CORS_ORIGINS: 'http://localhost:3000,http://localhost:3001,http://localhost:3002',
   THROTTLE_DEFAULT_LIMIT: '100000', THROTTLE_LOGIN_LIMIT: '100000', THROTTLE_READER_LIMIT: '100000', THROTTLE_READER_IP_LIMIT: '100000',
   OFFLINE_CACHE_TTL_MINUTES: '30', SEED_DEMO_ACCOUNTS: 'true',
-  GEMINI_API_KEY: '', // browser tests use the assistant's basic mode; never call the real model from CI
+  // browser tests use the assistant's basic mode; set E2E_GEMINI_API_KEY to try the real model locally (never in CI)
+  GEMINI_API_KEY: process.env.E2E_GEMINI_API_KEY ?? '',
 };
 
 const sh = (cmd, args, opts = {}) => {

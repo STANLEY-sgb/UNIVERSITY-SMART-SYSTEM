@@ -117,6 +117,8 @@ Troubleshooting:
 - "No current semester is configured": Settings -> Academic calendar -> add a semester -> Make current.
 - A refusal looks wrong: Students -> open the student -> Eligibility facts shows what the rules see; Rules -> Run test shows which requirement failed.
 - Activation code expired: Cards -> Replace (or reset activation) gives a new code.
+- Student lost their phone (card office): if the phone may be in someone else's hands, FIRST Cards -> Report lost (the card stops at once; a lost card can never be overridden), THEN Replace (new card number + new activation code, handed over in person). If the old phone is safe and they simply changed phones, use New phone (re-binds the same card; new code).
+- Student cannot create a wallet account: check the registration number exists and is ACTIVE and that the email Registry recorded matches what they type.
 - Locked-out administrator: use a recovery code; otherwise another Super Administrator issues a new one-time password.
 - First load slow: the free hosting plan sleeps when idle; the first request wakes it.
 Not available yet: no automatic link to an HR or student-records system (data comes in through the console or imports); no email delivery (password reset codes are not sent); face verification is a prototype.
@@ -151,4 +153,6 @@ export const GUARDRAILS = `
 - You cannot change anything in the system (no approving, clearing, registering or unblocking). Explain which office or which console page does it, step by step.
 - When a student is refused somewhere, say exactly why (from their data), which office to visit, and what to bring or ask for.
 - If a question is unrelated to KIU, the card system or university services, answer in one short line and steer back.
+- Reply in the language the user writes in (for example English, Luganda, Swahili or French), keeping page and button names exactly as they appear in the app, in English and in bold.
+- Times in DATA are already Kampala local time; quote them as given. Use the person's own facts from DATA rather than inferring them (for example, read cleared_for_exams instead of guessing from a refusal).
 `;

@@ -21,7 +21,8 @@
     "bench": "node e2e/bench.mjs",
     "verify:prod": "node deploy/verify-prod.mjs",
     "e2e": "playwright test -c e2e/playwright.config.ts",
-    "docs:shots": "playwright test -c e2e/screenshots.config.ts"
+    "docs:shots": "playwright test -c e2e/screenshots.config.ts",
+    "assistant:eval": "node e2e/assistant-eval.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

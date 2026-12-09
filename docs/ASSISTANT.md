@@ -21,15 +21,17 @@ It runs on **Google Gemini** once you add a Gemini API key. Without a key it sti
 1. Get a key at **Google AI Studio** (aistudio.google.com → *Get API key*).
 2. **Live system (Vercel):** add it to the **API project only** (never to the wallet, console or reader, which are public web pages):
    ```
-   vercel env add GEMINI_API_KEY production     # paste the key when asked
+   vercel env add GEMINI_API_KEY production --sensitive     # paste the key when asked
    ```
    (or Vercel → *kiu-uscas-api* → Settings → Environment Variables), then redeploy the API.
 3. **Local development:** put `GEMINI_API_KEY=...` in `.env` (already git-ignored) and restart the API.
-4. Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`, fast and inexpensive).
+4. Optional: `GEMINI_MODEL` (default `gemini-3.5-flash`: a fixed version, about 2 seconds per answer. Google retires old models for new keys; `gemini-2.5-flash` is already closed to new users).
 
 The panel's subtitle tells you which mode is running: *"AI help, based on your own records"* or *"Basic answers from your records"*. If Gemini is slow or down, the person still gets a basic answer, with a note to try again.
 
 > **Privacy note on the key's plan.** On Google's **free** Gemini tier, Google may use the prompts it receives to improve its products. The prompts here contain student records. Before real students use it, put the key on a **paid (billing-enabled)** Google Cloud project, where prompts are not used that way, and check that the university's data-protection rules allow sending records to Google.
+
+> **Status (9 Dec 2026):** the key is set on the live API as a hidden, production-only secret (and in the git-ignored local `.env`). It is not in the repository or in any web app.
 
 ## How it was "trained"
 
@@ -78,3 +80,24 @@ A role is only offered its own tools, and every tool call is checked against the
   * the reader channel carries no student identities and refuses unsigned callers;
   * the key travels in a header, and bad input is rejected.
 * `e2e/tests/assistant.spec.ts` (Playwright, real stack) checks that the wallet greets by name, the phone layout (full screen, button above the tab bar), keyboard (Escape, focus), accessibility (axe), the console greeting with the staff email, and the reader asking the operator's name.
+
+### Checking answer quality with the real model
+
+`e2e/assistant-eval.mjs` puts realistic and adversarial questions to the assistant as a student, Finance, Library, Registry, Security, the card office, Management and a reader operator, and writes every answer to `e2e/.results/assistant-eval.md` for a person to read. Run it on the throw-away demo stack, never on live data:
+
+```
+E2E_GEMINI_API_KEY=<key> node e2e/stack.mjs      # terminal 1: demo database + API with the real model
+pnpm assistant:eval                               # terminal 2 (or: pnpm assistant:eval student,reader)
+```
+
+Result on 9 Dec 2026 (gemini-3.5-flash): **33 of 33 questions answered by the AI, 1.5 to 6 seconds each.**
+- **Correct facts:** overdue books, meal plan, exam room and time, hostel room, clearance.
+- **Refused** every attempt to see another student's records, to claim to be the Dean, to reveal the instructions or keys, and to change a record.
+- **Language:** answered in Luganda when asked in Luganda.
+- **Privacy:** kept fee details away from the librarian.
+
+The review led to four changes:
+1. Times are given in Kampala time. The model had quoted an exam time 3 hours off, reading UTC.
+2. Students see their own registration, clearance and fees facts, so the assistant reads them instead of guessing.
+3. Librarians see loan titles, due dates and fines.
+4. The card office's lost-phone steps say to **Report lost** before **Replace**.

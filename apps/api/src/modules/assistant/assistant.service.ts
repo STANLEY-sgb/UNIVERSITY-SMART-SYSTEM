@@ -22,7 +22,11 @@ const MAX_TOOL_ROUNDS = 4;
 const BUDGET_MS = 24_000; // the serverless function is stopped at 30 s
 const roleName = (code: string) => ROLE_DEFINITIONS.find((r) => r.code === code)?.name ?? code;
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
-const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+/** Campus wall-clock time: the model must never have to convert UTC itself. */
+const KAMPALA = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kampala', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const iso = (d: Date | string | null | undefined) => (d ? `${KAMPALA.format(new Date(d))} (Kampala time)` : null);
+/** Same for the ISO strings inside eligibility details (starts_at, entry_opens_at...). */
+const localDetail = (detail: Record<string, unknown>) => Object.fromEntries(Object.entries(detail).map(([k, v]) => [k, k.endsWith('_at') && typeof v === 'string' ? iso(v) : v]));
 const str = (v: unknown, max = 80) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 /**
@@ -62,7 +66,7 @@ export class AssistantService {
       const roles = a.user.roles.map(roleName).join(', ');
       return {
         enabled,
-        greeting: `Hello ${firstName(a.user.displayName)}! I'm the KIU Assistant. You're signed in as ${a.user.displayName} (${a.user.email}), ${roles}. I can explain any procedure and look up records your role is allowed to see. How can I help?`,
+        greeting: `Hello, ${a.user.displayName}! I'm the KIU Assistant. You're signed in as ${a.user.email} (${roles}). I can explain any procedure and look up records your role is allowed to see. How can I help?`,
         suggestions: this.staffSuggestions(a.user),
       };
     }
@@ -121,7 +125,7 @@ export class AssistantService {
           const result = !tool || !(a.kind === 'staff' && a.user.permissions.includes(tool.perm))
             ? { error: 'This lookup is not available to your role.' }
             : await tool.run(call.args ?? {}).catch((e: Error) => ({ error: e.message }));
-          responses.push({ functionResponse: { name: call.name, response: { result: result as Record<string, unknown> } } });
+          responses.push({ functionResponse: { name: call.name, response: { result: result as Record<string, unknown> }, ...(call.id ? { id: call.id } : {}) } });
         }
         contents.push({ role: 'user', parts: responses });
       }
@@ -171,7 +175,7 @@ export class AssistantService {
 
   /** The student's own records only. */
   private async studentContext(studentId: string): Promise<Record<string, unknown>> {
-    const [elig, cards, history, notes, enrolments, hostel, loans, account] = await Promise.all([
+    const [elig, cards, history, notes, enrolments, hostel, loans, account, facts] = await Promise.all([
       this.eligibility.forStudent(studentId),
       this.prisma.card.findMany({ where: { studentId }, orderBy: { createdAt: 'desc' }, take: 3, select: { status: true, issuedAt: true, expiresAt: true, activatedAt: true, activationExpiresAt: true } }),
       this.prisma.accessLog.findMany({
@@ -183,14 +187,21 @@ export class AssistantService {
       this.prisma.hostelAllocation.findFirst({ where: { studentId, active: true }, select: { roomNo: true, hostel: { select: { name: true } } } }),
       this.prisma.libraryLoan.findMany({ where: { studentId, status: { in: ['ACTIVE', 'OVERDUE'] } }, take: 10, select: { title: true, status: true, dueAt: true } }),
       this.prisma.student.findUniqueOrThrow({ where: { id: studentId }, select: { email: true, yearOfStudy: true } }),
+      this.facts.loadFacts(studentId, null),
     ]);
+    // the student's own registration, clearance, fees, library and meal facts, so answers never have to guess them
+    const ownFacts = 'semester_registered' in facts ? {
+      registered_this_semester: facts.semester_registered, cleared_for_exams: facts.exam_cleared, fees_paid_percent: facts.fees_paid_percent,
+      library_overdue_items: facts.library_overdue_items, library_fines_ugx: facts.library_fines_ugx, hostel_fees_paid: facts.hostel_fees_paid, meal_plan_active: facts.meal_plan_active,
+    } : 'Registry/Finance have not recorded your status for this semester yet';
     return {
       you: { ...elig.student, email: account.email },
       card: cards[0] ? { status: cards[0].status, issued_at: iso(cards[0].issuedAt), expires_at: iso(cards[0].expiresAt), activated: !!cards[0].activatedAt, activation_code_expires_at: cards[0].status === 'PENDING' ? iso(cards[0].activationExpiresAt) : undefined } : 'No card issued yet',
-      services: elig.services.map((s) => ({ service: s.name, status: s.status, reason: s.reason_code, message: s.message, office: s.office, ...(s.detail ? { detail: s.detail } : {}) })),
+      your_status_this_semester: ownFacts,
+      services: elig.services.map((s) => ({ service: s.name, status: s.status, reason: s.reason_code, message: s.message, office: s.office, ...(s.detail ? { detail: localDetail(s.detail) } : {}) })),
       enrolled_course_units: enrolments.map((e) => `${e.courseUnit.code} ${e.courseUnit.title}`),
       hostel: hostel ? `${hostel.hostel.name}, room ${hostel.roomNo}` : 'No hostel allocation',
-      library_loans: loans.map((l) => ({ title: l.title, status: l.status, due: iso(l.dueAt) })),
+      library_loans: loans.map((l) => ({ title: l.title, status: l.status, due: iso(l.dueAt), overdue: l.dueAt < new Date() })),
       recent_scans: history.map((h) => ({ at: iso(h.occurredAt), service: h.service?.name ?? null, place: h.venue?.name ?? null, decision: h.decision, reason: h.reasonCode, message: h.message })),
       recent_notifications: notes.map((n) => ({ title: n.title, body: n.body, at: iso(n.createdAt), read: !!n.readAt })),
     };
@@ -276,6 +287,10 @@ export class AssistantService {
       hostel: hostel ? `${hostel.hostel.name}, room ${hostel.roomNo}` : null,
       active_library_loans: loans,
     };
+    if (u.permissions.includes('library.view')) {
+      const items = await this.prisma.libraryLoan.findMany({ where: { studentId: id, status: { in: ['ACTIVE', 'OVERDUE'] } }, orderBy: { dueAt: 'asc' }, take: 15, select: { itemRef: true, title: true, dueAt: true, fineUgx: true } });
+      out.library_loans = items.map((l) => ({ item: l.itemRef, title: l.title, due: iso(l.dueAt), overdue: l.dueAt < new Date(), fine_ugx: l.fineUgx }));
+    }
     if (cards) out.cards = cards.map((c) => ({ number: c.cardNumber, status: c.status, issued: iso(c.issuedAt), expires: iso(c.expiresAt), activated: !!c.activatedAt }));
     if (recent) out.recent_access = recent.map((r) => ({ at: iso(r.occurredAt), service: r.service?.name ?? null, decision: r.decision, reason: r.reasonCode }));
     if (canFacts) {
