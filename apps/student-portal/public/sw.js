@@ -1,10 +1,14 @@
 /* App-shell cache so the wallet still loads with no network. The card, QR key and records are kept in IndexedDB by the app. */
-const CACHE = 'kiu-wallet-shell-v2';
+const CACHE = 'kiu-wallet-shell-v3';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg']))); });
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// drop older caches (earlier versions could hold API answers when the API is proxied under /api on the same origin)
+self.addEventListener('activate', (e) => e.waitUntil(
+  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // only the app shell: API answers (personal records, the live event stream) are never stored or intercepted here
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   e.respondWith(
     fetch(e.request).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; })
       .catch(() => caches.match(e.request, { ignoreVary: true }).then((r) => r || caches.match("/", { ignoreVary: true }))),
