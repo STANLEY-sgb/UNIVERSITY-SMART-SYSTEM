@@ -1,6 +1,6 @@
-import { Banner, Button, Card, Field, PasswordField } from '@kiu/ui';
+import { Banner, BrandLogo, Button, Card, ColorModeSwitcher, Field, PasswordField, RoleHero, RolePill, STAFF_ROLE_SLUGS, normaliseRoleSlug, roleTheme, useRoleTheme } from '@kiu/ui';
 import QRCode from 'qrcode';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError, api } from '../lib/api';
 import { SecretModal } from '../components/Common';
 
@@ -11,6 +11,30 @@ function OtpQr({ url }: { url: string }) {
     if (canvas.current) void QRCode.toCanvas(canvas.current, url, { errorCorrectionLevel: 'M', margin: 2, width: 220, color: { dark: '#111111', light: '#ffffff' } });
   }, [url]);
   return <canvas ref={canvas} role="img" aria-label="QR code for your authenticator app" data-testid="mfa-qr" style={{ alignSelf: 'center' }} />;
+}
+
+const PORTAL_KEY = 'kiu-staff-portal';
+/** The portal comes from /?role=<role> (bookmarkable per department), else this device's last choice, else the unified portal. */
+function initialPortal() {
+  const fromUrl = normaliseRoleSlug(new URLSearchParams(location.search).get('role'));
+  if (fromUrl) return fromUrl;
+  try { return normaliseRoleSlug(localStorage.getItem(PORTAL_KEY)) ?? 'brand'; } catch { return 'brand'; }
+}
+
+/** Branded frame shared by every sign-in step: logo, colour mode, and the chosen portal's colour-blocked hero. */
+function AuthLayout({ portal, title, subtitle, wide, children }: { portal: string; title: string; subtitle?: ReactNode; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className="kiu-auth">
+      <header className="kiu-auth-top">
+        <BrandLogo size={44} subtitle="Staff console" />
+        <ColorModeSwitcher />
+      </header>
+      <main className={`kiu-auth-main${wide ? ' wide' : ''}`}>
+        <RoleHero slug={portal} eyebrow={<RolePill slug={portal}>{portal === 'brand' ? 'All staff' : roleTheme(portal).name}</RolePill>} title={<h1>{title}</h1>} subtitle={subtitle} testId="login-hero" />
+        {children}
+      </main>
+    </div>
+  );
 }
 
 /**
@@ -30,6 +54,15 @@ export function Login({ onDone }: { onDone: () => void }) {
   const [changing, setChanging] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [portal, setPortal] = useState(initialPortal);
+  useRoleTheme(portal === 'brand' ? null : portal);
+  const choosePortal = (slug: string) => {
+    setPortal(slug);
+    try { localStorage.setItem(PORTAL_KEY, slug); } catch { /* not remembered in private mode */ }
+    const url = new URL(location.href);
+    if (slug === 'brand') url.searchParams.delete('role'); else url.searchParams.set('role', slug);
+    history.replaceState(null, '', url);
+  };
 
   // Accounts given a temporary password (new staff, or an administrator reset) must replace it before using the console.
   const finish = async () => {
@@ -69,18 +102,17 @@ export function Login({ onDone }: { onDone: () => void }) {
 
   if (recovery) {
     return (
-      <main className="kiu-page" style={{ maxWidth: 520 }}>
+      <AuthLayout portal={portal} title="Save your recovery codes">
         <SecretModal title="Save your recovery codes" note="Each code works once if you lose your authenticator. They are shown only now."
           secrets={[{ label: 'Recovery codes', value: recovery.join('   ') }]} onClose={() => void finish()} />
-      </main>
+      </AuthLayout>
     );
   }
 
   if (changing) {
     return (
-      <main className="kiu-page" style={{ maxWidth: 480 }}>
-        <h1>Choose your password</h1>
-        <Card className="kiu-stack">
+      <AuthLayout portal={portal} title="Choose your password">
+        <Card className="kiu-stack kiu-auth-card">
           <Banner tone="warn">You signed in with a temporary password. Choose your own before continuing.</Banner>
           <form className="kiu-stack" onSubmit={change}>
             <PasswordField id="new-password" label="New password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} hint="At least 12 characters, not containing your email name." />
@@ -89,15 +121,14 @@ export function Login({ onDone }: { onDone: () => void }) {
             <Button type="submit" block disabled={newPassword.length < 12 || !confirm || busy} data-testid="change-password">{busy ? 'Saving…' : 'Save and continue'}</Button>
           </form>
         </Card>
-      </main>
+      </AuthLayout>
     );
   }
 
   if (setup) {
     return (
-      <main className="kiu-page" style={{ maxWidth: 560 }}>
-        <h1>Secure your account</h1>
-        <Card className="kiu-stack">
+      <AuthLayout portal={portal} title="Secure your account" wide>
+        <Card className="kiu-stack kiu-auth-card">
           <Banner tone="warn">Your role requires multi-factor authentication before you can use the console.</Banner>
           <ol style={{ margin: 0, paddingLeft: '1.25rem' }}>
             <li>On your phone, install an authenticator app (Google Authenticator, Microsoft Authenticator or Authy).</li>
@@ -112,14 +143,20 @@ export function Login({ onDone }: { onDone: () => void }) {
             <Button type="submit" disabled={code.length !== 6 || busy} data-testid="mfa-enable">{busy ? 'Checking…' : 'Turn on MFA'}</Button>
           </form>
         </Card>
-      </main>
+      </AuthLayout>
     );
   }
 
   return (
-    <main className="kiu-page" style={{ maxWidth: 480 }}>
-      <h1>KIU Admin</h1>
-      <Card className="kiu-stack">
+    <AuthLayout portal={portal} title="Staff sign-in" subtitle={portal === 'brand' ? 'One sign-in for every office. Choose your department to see its workspace colours.' : roleTheme(portal).scope}>
+      <Card className="kiu-stack kiu-auth-card">
+        <div className="kiu-portals" role="group" aria-label="Department portal" data-testid="portals">
+          {['brand', ...STAFF_ROLE_SLUGS].map((s) => (
+            <button key={s} type="button" data-role={s} aria-pressed={portal === s} onClick={() => choosePortal(s)} data-testid={`portal-${s}`}>
+              <i aria-hidden />{s === 'brand' ? 'All staff' : roleTheme(s).name}
+            </button>
+          ))}
+        </div>
         <form className="kiu-stack" onSubmit={submit}>
           <Field id="email" label="Staff email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -127,8 +164,8 @@ export function Login({ onDone }: { onDone: () => void }) {
           {err && <Banner tone="deny">{err}</Banner>}
           <Button type="submit" block disabled={!email || !password || (needCode && !mfaCode) || busy} data-testid="login">{busy ? 'Signing in…' : needCode ? 'Verify and sign in' : 'Sign in'}</Button>
         </form>
-        <p className="kiu-hint">Prototype with fictional data. Not an official KIU system.</p>
+        <p className="kiu-hint">Your workspace opens in your role's colours. Prototype with fictional data; not an official KIU system.</p>
       </Card>
-    </main>
+    </AuthLayout>
   );
 }

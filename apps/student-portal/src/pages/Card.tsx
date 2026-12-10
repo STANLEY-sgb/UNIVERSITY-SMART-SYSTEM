@@ -1,4 +1,4 @@
-import { Banner, Button, Card, CountdownRing, EmptyState, Field, StatusChip } from '@kiu/ui';
+import { Banner, Button, Card, CountdownRing, EmptyState, Field, KIU_LOGO_URL, StatusChip } from '@kiu/ui';
 import { Copy, ShieldCheck } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -113,7 +113,7 @@ function ActiveCard({ me, card }: { me: Me; card: NonNullable<MyCard['current']>
     <div className="kiu-grid cols-2">
       <div className="kiu-idcard" data-testid="idcard">
         <div className="kiu-row" style={{ justifyContent: 'space-between' }}>
-          <b style={{ fontFamily: 'var(--font-head)', letterSpacing: '.06em' }}>KIU SMART CARD</b>
+          <span className="kiu-row" style={{ gap: 10 }}><img src={KIU_LOGO_URL} alt="" className="kiu-idcard-logo" /><b style={{ fontFamily: 'var(--font-head)', letterSpacing: '.06em' }}>KIU SMART CARD</b></span>
           <StatusChip tone="grant">Active</StatusChip>
         </div>
         <div className="kiu-row">
@@ -128,7 +128,7 @@ function ActiveCard({ me, card }: { me: Me; card: NonNullable<MyCard['current']>
           <span>Valid to {new Date(card.expiresAt).toLocaleDateString()}</span>
         </div>
         <div className="kiu-row"><ShieldCheck size={16} aria-hidden /><span>Secure rotating credential</span></div>
-        <p style={{ fontSize: '.8rem', margin: 0, color: '#DBE6FF' }}>Prototype card. Fictional data. Not an official KIU document.</p>
+        <p className="kiu-idcard-note">Prototype card. Fictional data. Not an official KIU document.</p>
       </div>
 
       <Card className="kiu-stack" style={{ textAlign: 'center' }}>

@@ -83,6 +83,15 @@ export const STAFF_GUIDE = `
 Staff sign in with email + password. Administrators (Super Administrator, ICT Administrator) must also use an authenticator app (6-digit code);
 first sign-in shows a QR code to scan with Google/Microsoft Authenticator; recovery codes each work once. New staff get a temporary password and must choose their own (12+ characters).
 Staff accounts are created by a Super Administrator under Staff & roles -> Add staff member (email, name, role, temporary password). Suspend ends their sessions at once.
+The sign-in page has department portals (All staff, Finance, Registry, Library, ...); they only change the colours, and an office can bookmark its own, e.g. /?role=finance-officer. After sign-in the console wears the colours of the person's role.
+Colour mode: the swatch button at the top of every page (and Settings -> Appearance; Account -> Appearance in the wallet) offers Warm cream (default), Soft light, Sage calm, Twilight and Obsidian (dark), remembered per device. A Super Administrator can preview all 13 role colour schemes under Settings -> Appearance.
+
+Correcting mistakes: rows a role may change have a "more" (three dots) menu: Edit / rename opens a pre-filled form; every save needs a reason and is audited.
+Delete is only for records created by mistake. The system refuses while something depends on the record and says what to do instead:
+department (no programmes/courses, else rename), programme (no students), course unit (no enrolments, exams or lectures), hostel (never had a resident), venue (no readers, exams, lectures or access history),
+student (no card and no access history, else Suspend; the registration number can be corrected only until a card is issued), staff account (never signed in, else Disable).
+Lectures can be moved (room/day/time, clash-checked); exams rescheduled or moved to another hall before anyone is admitted; library loans corrected or extended.
+Only a Super Administrator can change or delete a Super Administrator. University Management is strictly read-only, enforced by the server, not just hidden buttons. Role names and permissions are fixed; use Change roles to move staff.
 
 Pages (each role sees only some):
 Overview: live counters, traffic by hour, top denial reasons, recent decisions.
@@ -103,7 +112,7 @@ Settings: academic calendar (current semester), venues, policy values.
 Data imports: bulk CSV/Excel for students, enrolments, finance, library, hostels.
 Reports: date range, decisions per day/service, top denial reasons, busiest readers, office reports, Download CSV (audited).
 Access logs: every scan, filter by registration number. Alerts: security alerts (lost card used, replayed code, suspicious reader), Acknowledge with a note.
-Audit trail: every staff change with before/after and reason, hash-chained. Staff & roles: add/suspend staff, see role permissions.
+Audit trail: every staff change with before/after and reason, hash-chained. Staff & roles: add staff; edit name, change roles, suspend, disable (left KIU), reactivate, delete (never signed in only); see role permissions.
 
 Roles and their pages:
 Super Administrator: everything. ICT Administrator: Overview, Students, Cards, Readers, Rules, Face verification, Settings, Data imports, Reports, Access logs, Alerts, Audit trail, Staff & roles.

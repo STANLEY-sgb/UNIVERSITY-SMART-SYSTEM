@@ -1,5 +1,5 @@
 import { OfflineEngine, type SignedManifest } from '@kiu/offline-core';
-import { AssistantPanel, Banner, Button, Card, EmptyState, ResultPanel, Segmented, StatusChip, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
+import { AssistantPanel, Banner, BrandLogo, Button, Card, ColorModeSwitcher, EmptyState, ResultPanel, SERVICE_ROLE, Segmented, StatusChip, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
 import { CloudOff, RefreshCw, Volume2, VolumeX, Wifi } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaceScan, type FaceOutcome } from './components/FaceScan';
@@ -20,6 +20,8 @@ const SYNC_EVERY_MS = 5 * 60_000;
 export function App() {
   const [cfg, setCfg] = useState<ReaderSettings | null | undefined>(undefined); // undefined = loading, null = not configured
   const [setupError, setSetupError] = useState<string | null>(null);
+  // a reader takes the colours of the office that runs its door (gate = security, library = librarian, ...)
+  useRoleTheme(cfg ? SERVICE_ROLE[cfg.serviceCode] ?? null : null);
   const [mode, setMode] = useState<Mode>('QR');
   const [direction, setDirection] = useState<'ENTRY' | 'EXIT'>('ENTRY');
   const [shown, setShown] = useState<Shown | null>(null);
@@ -196,11 +198,15 @@ export function App() {
   return (
     <main className="kiu-page">
       <header className="kiu-row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-        <div>
-          <h1 style={{ margin: 0 }}>KIU Reader</h1>
-          <span className="muted mono" data-testid="reader-id">{cfg.readerCode} · {cfg.serviceCode}</span>
+        <div className="kiu-row" style={{ gap: 12, flexWrap: 'nowrap' }}>
+          <BrandLogo size={44} wordmark={false} />
+          <div>
+            <h1 style={{ margin: 0 }}>KIU Reader</h1>
+            <span className="muted mono" data-testid="reader-id">{cfg.readerCode} · {cfg.serviceCode}</span>
+          </div>
         </div>
         <div className="kiu-row">
+          <ColorModeSwitcher compact align="right" />
           <span data-testid="conn" data-online={online}><StatusChip tone={online ? 'grant' : 'warn'}>{online ? <><Wifi size={14} aria-hidden /> Online</> : <><CloudOff size={14} aria-hidden /> Offline</>}</StatusChip></span>
           <span data-testid="queue" data-count={queued}><StatusChip tone={queued ? 'warn' : 'info'}>{queued} queued</StatusChip></span>
         </div>

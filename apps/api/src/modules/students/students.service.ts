@@ -4,7 +4,7 @@ import { AuthUser, RequestMeta } from '../../common/decorators';
 import { paged } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CreateStudentDto, ListStudentsQuery, UpdateStudentStatusDto } from './students.dto';
+import { CreateStudentDto, ListStudentsQuery, RemoveStudentDto, UpdateStudentDto, UpdateStudentStatusDto } from './students.dto';
 
 /** Safe projection: no photo hashes, no internal flags beyond what operators need. */
 const studentSelect = {
@@ -70,6 +70,72 @@ export class StudentsService {
         before: { accountStatus: current.accountStatus }, after: { accountStatus: s.accountStatus }, reason: dto.reason, requestMeta: meta,
       }, tx);
       return s;
+    });
+  }
+
+  private async current(regNo: string) {
+    const s = await this.prisma.student.findFirst({ where: { regNo: regNo.toUpperCase(), deletedAt: null }, select: studentSelect });
+    if (!s) throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Student not found' });
+    return s;
+  }
+
+  /** PATCH /students/:reg_no — corrects details captured wrongly at registration. */
+  async update(regNo: string, dto: UpdateStudentDto, actor: AuthUser, meta: RequestMeta) {
+    const s = await this.current(regNo);
+    const nextRegNo = dto.regNo?.trim().toUpperCase();
+    if (nextRegNo && nextRegNo !== s.regNo) {
+      if ((await this.prisma.card.count({ where: { studentId: s.id } })) > 0) {
+        throw new ConflictException({ code: 'REG_NO_LOCKED', message: 'A card has been issued to this student, so the registration number can no longer change' });
+      }
+      if (await this.prisma.student.findUnique({ where: { regNo: nextRegNo } })) {
+        throw new ConflictException({ code: 'REG_NO_IN_USE', message: 'A student with this registration number already exists' });
+      }
+    }
+    if (dto.programmeId && !(await this.prisma.programme.findUnique({ where: { id: dto.programmeId } }))) {
+      throw new NotFoundException({ code: 'PROGRAMME_NOT_FOUND', message: 'Programme not found' });
+    }
+    const data: Prisma.StudentUncheckedUpdateInput = {
+      ...(nextRegNo && nextRegNo !== s.regNo ? { regNo: nextRegNo } : {}),
+      ...(dto.fullName ? { fullName: dto.fullName.trim() } : {}),
+      ...(dto.programmeId ? { programmeId: dto.programmeId } : {}),
+      ...(dto.yearOfStudy ? { yearOfStudy: dto.yearOfStudy } : {}),
+      ...(dto.email !== undefined ? { email: dto.email.trim() || null } : {}),
+      ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
+    };
+    return this.prisma.$transaction(async (tx) => {
+      const next = await tx.student.update({ where: { id: s.id }, data, select: studentSelect });
+      await this.audit.record({
+        actorId: actor.id, action: 'students.update', entityType: 'Student', entityId: s.id,
+        before: { regNo: s.regNo, fullName: s.fullName, programme: s.programme.code, yearOfStudy: s.yearOfStudy, email: s.email, phone: s.phone },
+        after: { regNo: next.regNo, fullName: next.fullName, programme: next.programme.code, yearOfStudy: next.yearOfStudy, email: next.email, phone: next.phone },
+        reason: dto.reason, requestMeta: meta,
+      }, tx);
+      return next;
+    });
+  }
+
+  /**
+   * Removes a record registered by mistake (soft delete). Only a student with no card and no access history qualifies;
+   * anyone else must be suspended or withdrawn so their history is kept. The registration number is freed for re-use.
+   */
+  async remove(regNo: string, dto: RemoveStudentDto, actor: AuthUser, meta: RequestMeta) {
+    const s = await this.current(regNo);
+    const [cards, logs] = await Promise.all([this.prisma.card.count({ where: { studentId: s.id } }), this.prisma.accessLog.count({ where: { studentId: s.id } })]);
+    if (cards || logs) {
+      throw new ConflictException({ code: 'IN_USE', message: 'This student already has a card or access history, so the record cannot be deleted. Suspend or withdraw the student instead.' });
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.student.update({ where: { id: s.id }, data: { deletedAt: new Date(), regNo: `${s.regNo}~DELETED~${Date.now().toString(36).toUpperCase()}` } });
+      const user = await tx.user.findUnique({ where: { studentId: s.id } });
+      if (user) {
+        await tx.user.update({ where: { id: user.id }, data: { status: 'DISABLED' } });
+        await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokeReason: 'student_deleted' } });
+      }
+      await this.audit.record({
+        actorId: actor.id, action: 'students.delete', entityType: 'Student', entityId: s.id,
+        before: { regNo: s.regNo, fullName: s.fullName, programme: s.programme.code }, after: { deleted: true, walletAccountDisabled: !!user }, reason: dto.reason, requestMeta: meta,
+      }, tx);
+      return { regNo: s.regNo, removed: true };
     });
   }
 }

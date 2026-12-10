@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEmail, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { PageQuery } from '../../common/pagination';
 
 const STATUSES = { ACTIVE: 'ACTIVE', SUSPENDED: 'SUSPENDED', WITHDRAWN: 'WITHDRAWN', GRADUATED: 'GRADUATED' } as const;
@@ -24,6 +24,26 @@ export class UpdateStudentStatusDto {
 
   @ApiProperty({ description: 'Mandatory justification, stored in the audit trail.' })
   @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+}
+
+/** Corrects a student's details. Changing the registration number is only allowed before any card is issued. */
+export class UpdateStudentDto {
+  @ApiPropertyOptional({ example: '2026-BSC-0001' })
+  @IsOptional() @IsString() @Matches(/^[A-Za-z0-9][A-Za-z0-9/_-]{3,31}$/, { message: 'regNo must be 4-32 chars: letters, digits, / _ -' })
+  regNo?: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsString() @MinLength(2) @MaxLength(120) fullName?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() programmeId?: string;
+  @ApiPropertyOptional({ minimum: 1, maximum: 7 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(7) yearOfStudy?: number;
+  @ApiPropertyOptional({ description: 'Empty string clears it' }) @IsOptional() @ValidateIf((_, v) => v !== '') @IsEmail() email?: string;
+  @ApiPropertyOptional({ description: 'Empty string clears it' }) @IsOptional() @IsString() @MaxLength(32) phone?: string;
+
+  @ApiProperty({ description: 'Mandatory justification, stored in the audit trail.' })
+  @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+}
+
+export class RemoveStudentDto {
+  @ApiProperty() @IsString() @MinLength(5) @MaxLength(300) reason!: string;
 }
 
 export class ListStudentsQuery extends PageQuery {

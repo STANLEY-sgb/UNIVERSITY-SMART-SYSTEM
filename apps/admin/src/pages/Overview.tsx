@@ -1,6 +1,6 @@
-import { Banner, BarChart, Card, DataTable, Skeleton, StatusChip } from '@kiu/ui';
+import { Banner, BarChart, Card, DataTable, HeroStat, Skeleton, StatusChip, roleSlugFor, roleTheme } from '@kiu/ui';
 import { useApi, useLiveEvents, fmt } from '../lib/hooks';
-import { PageHeader, SEVERITY_TONE } from '../components/Common';
+import { PageHeader, SEVERITY_TONE, useMe } from '../components/Common';
 
 interface Summary {
   generatedAt: string;
@@ -23,6 +23,9 @@ function Stat({ label, value, id }: { label: string; value: number | string; id:
 export function Overview() {
   const { data: s, error, reload } = useApi<Summary>('/dashboard/summary', { pollMs: 30_000 });
   const live = useLiveEvents(reload);
+  const me = useMe();
+  const hour = new Date().getHours();
+  const greeting = `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${(me?.displayName ?? '').split(/s+/)[0]}`;
   if (error) return <Banner tone="deny">{error}</Banner>;
   if (!s) return <div className="kiu-grid cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Card key={i}><Skeleton h={36} w="40%" /><div style={{ height: 8 }} /><Skeleton /></Card>)}</div>;
 
@@ -39,7 +42,11 @@ export function Overview() {
 
   return (
     <div className="kiu-stack">
-      <PageHeader title="Overview"><span className="muted" data-testid="live-state" data-live={live} aria-live="polite">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'} · updated {new Date(s.generatedAt).toLocaleTimeString()}</span></PageHeader>
+      <PageHeader title="Overview" subtitle={<>{greeting}.{me && roleSlugFor(me.roles) !== 'brand' ? ` ${roleTheme(roleSlugFor(me.roles)).scope}.` : ''}</>} stats={<>
+        <HeroStat label="Granted today" value={s.today.grants} />
+        <HeroStat label="Denied today" value={s.today.denies} />
+        <HeroStat label="Readers online" value={`${s.readers.online} / ${s.readers.active}`} />
+      </>}><span className="muted" data-testid="live-state" data-live={live} aria-live="polite">{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'} · updated {new Date(s.generatedAt).toLocaleTimeString()}</span></PageHeader>
 
       <div className="kiu-grid cols-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
         <Stat id="students" label="Active students" value={s.students.active} />

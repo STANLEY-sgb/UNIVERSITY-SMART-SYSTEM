@@ -1,7 +1,11 @@
 import '@kiu/ui/tokens.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { initTheme } from '@kiu/ui';
 import { App } from './App';
+
+// colour mode (warm cream unless this device chose another) and role colours, before the first paint
+initTheme();
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
 

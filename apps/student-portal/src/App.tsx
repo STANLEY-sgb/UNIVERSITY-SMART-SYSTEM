@@ -1,4 +1,4 @@
-import { AssistantPanel, Banner, Card, Nav, OfflineBar, SYNCED_EVENT, Skeleton, type AssistantIntro, type AssistantReply, type AssistantTurn, type NavItem } from '@kiu/ui';
+import { AssistantPanel, Banner, BrandLogo, Card, ColorModeSwitcher, HeroStat, Nav, OfflineBar, RoleHero, SYNCED_EVENT, Skeleton, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn, type NavItem } from '@kiu/ui';
 import { Bell, History, Home, ShieldCheck, User, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, offline } from './lib/api';
@@ -18,6 +18,8 @@ export function App() {
   const [path, setPath] = useState(route());
   const [unread, setUnread] = useState(0);
   const [signedOutView, setSignedOutView] = useState<'login' | 'register'>('login');
+  // the wallet always wears the student identity: sign-in screens included
+  useRoleTheme('student');
 
   const loadMe = useCallback(async () => {
     // offline this is the copy saved on the phone, so a signed-in student still sees their card
@@ -61,12 +63,20 @@ export function App() {
 
   return (
     <>
-      <Nav items={items} current={path} onNavigate={go} />
+      <header className="kiu-apptop">
+        <BrandLogo size={36} subtitle="Student wallet" />
+        <ColorModeSwitcher compact align="right" />
+      </header>
+      <Nav items={items} current={path} onNavigate={go} brand={<BrandLogo size={36} subtitle="Student wallet" />} trailing={<ColorModeSwitcher compact align="right" />} />
       <main className="kiu-page">
         <OfflineBar offlineNote="Your card's QR code still works offline." onSync={() => void offline.syncNow()} onDismiss={(id) => void offline.dismiss(id)} />
         {path === '/' && (
           <div className="kiu-stack">
-            <h1>Hello, {(me.student?.fullName ?? me.displayName).split(' ')[0]}</h1>
+            <RoleHero slug="student" eyebrow={<span>{me.student?.regNo ?? 'Student'}</span>} title={<h1>Hello, {(me.student?.fullName ?? me.displayName).split(' ')[0]}</h1>}
+              subtitle="Your KIU smart card lives on this phone. Show its QR code at gates, the library, exams, hostels and the cafeteria." testId="home-hero">
+              <HeroStat label="Unread alerts" value={unread} />
+              <div className="kiu-row kiu-hero-actions"><a href="#/card" className="kiu-btn" style={{ textDecoration: 'none' }} data-testid="hero-card">Show my card</a></div>
+            </RoleHero>
             <FaceNeedBanner />
             <Card className="kiu-stack" accent="aqua">
               <h2>Your access today</h2>

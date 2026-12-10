@@ -1,9 +1,10 @@
-import { Banner, Button, Card, DataTable, Field, Modal, Pager, Skeleton, StatusChip } from '@kiu/ui';
+import { Banner, Button, Card, DataTable, Field, Modal, Pager, RowActions, Skeleton, StatusChip } from '@kiu/ui';
+import { CalendarClock, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
 import { fmt, qs, useApi, type Paged } from '../lib/hooks';
-import { PageHeader, ReasonModal, errText } from '../components/Common';
+import { EditModal, PageHeader, ReasonModal, errText, fromLocalInput, toLocalInput } from '../components/Common';
 
 interface Session {
   id: string; courseCode: string; courseTitle: string; venueCode: string; venueName: string; capacity: number | null;
@@ -27,6 +28,7 @@ export function Exams({ me }: { me: Me }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState<Session | null>(null);
+  const [moving, setMoving] = useState<Session | null>(null);
   const [viewing, setViewing] = useState<Session | null>(null);
   const [seating, setSeating] = useState<Session | null>(null);
 
@@ -80,11 +82,15 @@ export function Exams({ me }: { me: Me }) {
               { key: 'hall', header: 'Hall', render: (s) => s.venueName },
               { key: 'entry', header: 'Entry window', render: (s) => `${hhmm(s.entryOpensAt)}–${hhmm(s.entryClosesAt)}` },
               { key: 'att', header: 'Attended', render: (s) => <StatusChip tone={s.attendanceCount ? 'grant' : 'info'}>{s.attendanceCount}</StatusChip> },
-              { key: 'actions', header: 'Actions', render: (s) => (
-                <div className="kiu-row">
+              { key: 'actions', header: 'Actions', className: 'actions', render: (s) => (
+                <div className="kiu-row" style={{ justifyContent: 'flex-end', gap: 6 }}>
                   <Button variant="secondary" onClick={() => setSeating(s)} data-testid={`seats-${s.courseCode}`}>Seats</Button>
                   {seeAttendance && <Button variant="secondary" onClick={() => setViewing(s)} data-testid={`attendance-${s.courseCode}`}>Attendance</Button>}
                   {manage && <Button variant="secondary" onClick={() => setCancelling(s)} disabled={s.attendanceCount > 0} data-testid={`cancel-${s.courseCode}`}>Cancel</Button>}
+                  {manage && <RowActions label={`More for ${s.courseCode}`} actions={[
+                    { key: 'reschedule', label: 'Reschedule / change hall', icon: <CalendarClock aria-hidden />, disabled: s.attendanceCount > 0, hint: s.attendanceCount > 0 ? 'Students already admitted' : undefined, onSelect: () => setMoving(s) },
+                    { key: 'cancel', label: 'Cancel examination', icon: <XCircle aria-hidden />, danger: true, disabled: s.attendanceCount > 0, onSelect: () => setCancelling(s) },
+                  ]} />}
                 </div>
               ) },
             ]} />
@@ -94,6 +100,17 @@ export function Exams({ me }: { me: Me }) {
       </Card>
       {cancelling && <ReasonModal title="Cancel examination" intro={`Cancel the ${cancelling.courseCode} examination in ${cancelling.venueName}? Students will no longer be admitted for it.`} confirmLabel="Cancel examination" danger
         onClose={() => setCancelling(null)} onConfirm={async (reason) => { await api('POST', `/exams/sessions/${cancelling.id}/cancel`, { reason }); list.reload(); }} />}
+      {moving && <EditModal title={`Reschedule ${moving.courseCode}`} intro="The entry window moves with the sitting. Changing the hall clears seat numbers so they can be re-assigned." onClose={() => setMoving(null)}
+        fields={[
+          { key: 'venueCode', label: 'Examination hall', type: 'select', options: (halls.data ?? []).map((h) => ({ value: h.code, label: `${h.name}${h.capacity ? ` (${h.capacity} seats)` : ''}` })) },
+          { key: 'startsAt', label: 'Starts', type: 'datetime-local', required: true },
+          { key: 'endsAt', label: 'Ends', type: 'datetime-local', required: true },
+        ]}
+        initial={{ venueCode: moving.venueCode, startsAt: toLocalInput(moving.startsAt), endsAt: toLocalInput(moving.endsAt) }}
+        onSave={async (changed, reason) => {
+          await api('PATCH', `/exams/sessions/${moving.id}`, { ...(changed.venueCode ? { venueCode: changed.venueCode } : {}), ...(changed.startsAt ? { startsAt: fromLocalInput(changed.startsAt) } : {}), ...(changed.endsAt ? { endsAt: fromLocalInput(changed.endsAt) } : {}), reason });
+          list.reload();
+        }} />}
       {seating && <SeatsModal session={seating} manage={manage} onClose={() => setSeating(null)} onChanged={list.reload} />}
       {viewing && <AttendanceModal session={viewing} onClose={() => setViewing(null)} />}
     </div>

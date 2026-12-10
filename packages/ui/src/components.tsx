@@ -128,15 +128,16 @@ export function ResultPanel({ decision, reason, message, name, sub, doorOpen, of
 }
 
 export interface NavItem { to: string; label: string; icon: ReactNode }
-export function Nav({ items, current, onNavigate, trailing }: { items: NavItem[]; current: string; onNavigate: (to: string) => void; trailing?: ReactNode }) {
+export function Nav({ items, current, onNavigate, trailing, brand }: { items: NavItem[]; current: string; onNavigate: (to: string) => void; trailing?: ReactNode; brand?: ReactNode }) {
   return (
     <nav className="kiu-nav" aria-label="Primary">
+      {brand && <div className="kiu-nav-brand">{brand}</div>}
       {items.map((i) => (
         <a key={i.to} href={`#${i.to}`} aria-current={current === i.to ? 'page' : undefined} onClick={(e) => { e.preventDefault(); onNavigate(i.to); }}>
           {i.icon}<span>{i.label}</span>
         </a>
       ))}
-      {trailing}
+      {trailing && <div className="kiu-nav-tools">{trailing}</div>}
     </nav>
   );
 }

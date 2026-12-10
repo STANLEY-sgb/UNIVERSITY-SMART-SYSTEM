@@ -1,9 +1,9 @@
-import { Banner, Button, Card, DataTable, Field, Modal, Pager, QUEUED, Skeleton, StatusChip, TextArea, isQueued } from '@kiu/ui';
+import { Banner, Button, Card, DataTable, Field, Modal, Pager, QUEUED, RowActions, Skeleton, StatusChip, TextArea, isQueued } from '@kiu/ui';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
 import { fmt, qs, useApi, type Paged } from '../lib/hooks';
-import { PageHeader, errText } from '../components/Common';
+import { EditModal, PageHeader, errText, fromLocalInput, recordActions, toLocalInput } from '../components/Common';
 
 interface FinanceRow { id: string; regNo: string; fullName: string; programme: string; feesPaidPercent: number; examCleared: boolean; hostelFeesPaid: boolean; mealPlanActive: boolean; updatedAt: string }
 
@@ -110,6 +110,7 @@ export function Library({ me }: { me: Me }) {
   const [busy, setBusy] = useState(false);
   const { data, error, loading, reload } = useApi<Paged<LoanRow>>(`/library/loans${qs({ regNo: reg.trim() || undefined, status: status || undefined, page, pageSize: 15 })}`);
   const canManage = can(me, 'library.manage');
+  const [fixing, setFixing] = useState<LoanRow | null>(null);
 
   const lendBook = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setFormErr(null); setNotice(null);
@@ -162,12 +163,16 @@ export function Library({ me }: { me: Me }) {
               { key: 'item', header: 'Item', render: (l) => <span><span className="mono">{l.itemRef}</span> {l.title}</span> },
               { key: 'dueAt', header: 'Due', render: (l) => fmt(l.dueAt) },
               { key: 'status', header: 'Status', render: (l) => <StatusChip tone={LOAN_TONE[l.status]}>{l.status}</StatusChip> },
-              { key: 'actions', header: 'Actions', render: (l) => canManage && l.status !== 'RETURNED' ? <Button variant="secondary" onClick={() => giveBack(l)} data-testid={`return-${l.itemRef}`}>Mark returned</Button> : null },
+              { key: 'actions', header: 'Actions', className: 'actions', render: (l) => canManage && l.status !== 'RETURNED' ? <div className="kiu-row" style={{ justifyContent: 'flex-end', gap: 6 }}><Button variant="secondary" onClick={() => giveBack(l)} data-testid={`return-${l.itemRef}`}>Mark returned</Button><RowActions label={`More for ${l.itemRef}`} actions={recordActions({ onEdit: () => setFixing(l), editLabel: 'Correct / extend' })} /></div> : null },
             ]} />
             {data && <Pager page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPage={setPage} />}
           </>
         )}
       </Card>
+      {fixing && <EditModal title={`Loan to ${fixing.student.fullName}`} intro="Correct a mistyped item or extend the due date. The library-overdue fact used by gates updates straight away." onClose={() => setFixing(null)}
+        fields={[{ key: 'itemRef', label: 'Item reference', required: true }, { key: 'title', label: 'Title', required: true }, { key: 'dueAt', label: 'Due', type: 'datetime-local', required: true }]}
+        initial={{ itemRef: fixing.itemRef, title: fixing.title, dueAt: toLocalInput(fixing.dueAt) }}
+        onSave={async (changed, reason) => { await api('PATCH', `/library/loans/${fixing.id}`, { ...changed, ...(changed.dueAt ? { dueAt: fromLocalInput(changed.dueAt) } : {}), reason }); reload(); }} />}
     </div>
   );
 }

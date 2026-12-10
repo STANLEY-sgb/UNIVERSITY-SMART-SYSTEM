@@ -22,6 +22,10 @@ export class UpdateUserDto {
   @IsOptional() @IsString() @MaxLength(300) reason?: string;
 }
 
+export class RemoveUserDto {
+  @ApiProperty() @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+}
+
 export class ListUsersQuery extends PageQuery {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) role?: string;

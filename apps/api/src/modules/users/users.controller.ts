@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser, ReqMeta, RequestMeta, RequirePermissions } from '../../common/decorators';
-import { CreateUserDto, ListUsersQuery, UpdateUserDto } from './users.dto';
+import { CreateUserDto, ListUsersQuery, RemoveUserDto, UpdateUserDto } from './users.dto';
 import { UsersService } from './users.service';
 
 @ApiTags('users')
@@ -32,6 +32,13 @@ export class UsersController {
   @Patch('users/:id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto, @CurrentUser() actor: AuthUser, @ReqMeta() meta: RequestMeta) {
     return this.users.update(id, dto, actor, meta);
+  }
+
+  @RequirePermissions('users.manage')
+  @Post('users/:id/remove')
+  @HttpCode(200)
+  remove(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RemoveUserDto, @CurrentUser() actor: AuthUser, @ReqMeta() meta: RequestMeta) {
+    return this.users.remove(id, dto, actor, meta);
   }
 
   @RequirePermissions('users.view')

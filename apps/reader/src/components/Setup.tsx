@@ -1,4 +1,4 @@
-import { Banner, Button, Card, Field, PasswordField } from '@kiu/ui';
+import { Banner, BrandLogo, Button, Card, ColorModeSwitcher, Field, PasswordField, RoleHero } from '@kiu/ui';
 import { useState } from 'react';
 
 export interface SetupValues { baseUrl: string; readerId: string; keyId: string; secret: string }
@@ -14,9 +14,14 @@ export function Setup({ onConnect, error }: { onConnect: (v: SetupValues) => Pro
   const valid = /^https?:\/\//.test(v.baseUrl) && /^[0-9a-f-]{36}$/i.test(v.readerId) && v.keyId.length > 3 && v.secret.length >= 32;
 
   return (
-    <main className="kiu-page" style={{ maxWidth: 560 }}>
-      <h1>Set up this reader</h1>
-      <Card className="kiu-stack">
+    <div className="kiu-auth">
+      <header className="kiu-auth-top">
+        <BrandLogo size={44} subtitle="Reader" />
+        <ColorModeSwitcher />
+      </header>
+      <main className="kiu-auth-main wide">
+      <RoleHero eyebrow={<span>Device setup</span>} title={<h1>Set up this reader</h1>} subtitle="Connect this device to the KIU Smart Card System. It keeps working offline once synced." testId="setup-hero" />
+      <Card className="kiu-stack kiu-auth-card">
         <p className="muted">Enter the credentials created in the admin console for this device. The secret is stored as a non-extractable key and cannot be read back.</p>
         <form className="kiu-stack" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await onConnect(v); } finally { setBusy(false); } }}>
           <Field id="baseUrl" label="Server address" value={v.baseUrl} onChange={set('baseUrl')} inputMode="url" autoComplete="off" />
@@ -27,6 +32,7 @@ export function Setup({ onConnect, error }: { onConnect: (v: SetupValues) => Pro
           <Button type="submit" block disabled={!valid || busy} data-testid="connect">{busy ? 'Connecting…' : 'Connect and sync'}</Button>
         </form>
       </Card>
-    </main>
+      </main>
+    </div>
   );
 }

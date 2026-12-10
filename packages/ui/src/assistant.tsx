@@ -1,4 +1,5 @@
-import { Bot, Send, Sparkles, X } from 'lucide-react';
+import { Send, Sparkles, X } from 'lucide-react';
+import { KIU_LOGO_URL } from './theme';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface AssistantTurn { role: 'user' | 'model'; text: string }
@@ -120,7 +121,7 @@ export function AssistantPanel({ intro, send, askName = false, lift = false }: {
       {open && (
         <section className="kiu-ai" role="dialog" aria-modal="false" aria-labelledby="kiu-ai-title" data-lift={lift} data-testid="assistant">
           <header className="kiu-ai-head">
-            <span className="kiu-ai-avatar" aria-hidden><Bot size={20} /></span>
+            <span className="kiu-ai-avatar" aria-hidden><img src={KIU_LOGO_URL} alt="" width={36} height={36} /></span>
             <div style={{ minWidth: 0 }}>
               <h2 id="kiu-ai-title">KIU Assistant</h2>
               <span className="kiu-ai-sub">{mode === 'basic' ? 'Basic answers from your records' : 'AI help, based on your own records'}</span>

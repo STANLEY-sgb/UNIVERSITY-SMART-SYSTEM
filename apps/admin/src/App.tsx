@@ -1,9 +1,10 @@
-import { AssistantPanel, Banner, Button, OfflineBar, Skeleton, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
-import { Activity, Bell, CreditCard, GraduationCap, LogOut, Menu, Radio, ScrollText, ShieldCheck, Users as UsersIcon, X, ClipboardList, Wallet, BookOpen, Building2, Utensils, CalendarDays, Upload, BarChart3, FileCheck2, ScanFace, Settings as SettingsIcon, ShieldAlert, Landmark } from 'lucide-react';
+import { AssistantPanel, Banner, BrandLogo, Toaster, Button, ColorModeSwitcher, OfflineBar, RolePill, Skeleton, roleSlugFor, roleTheme, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
+import { Activity, Bell, CreditCard, GraduationCap, LogOut, Menu, Radio, ScrollText, ShieldCheck, Users as UsersIcon, X, ClipboardList, Wallet, BookOpen, Building2, Utensils, CalendarDays, Upload, BarChart3, FileCheck2, ScanFace, Settings as SettingsIcon, ShieldAlert, Landmark, LayoutGrid } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, offline } from './lib/api';
 import { can, type Me } from './lib/auth';
 import { ROUTE_META } from './lib/nav';
+import { MeContext } from './components/Common';
 import { Cards } from './pages/Cards';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
@@ -38,6 +39,11 @@ const assistantIntro = () => api<AssistantIntro>('GET', '/assistant/intro');
 const assistantSend = (messages: AssistantTurn[]) => api<AssistantReply>('POST', '/assistant/chat', { messages });
 
 const hash = () => location.hash.slice(1) || '/';
+/** Roles that work on handheld devices at doors and desks get a bottom quick bar on phones and tablets. */
+const FIELD_ROLES = ['SECURITY_OFFICER', 'CAFETERIA_OPERATOR', 'INVIGILATOR', 'BIOMETRIC_OFFICER', 'HOSTEL_WARDEN'];
+const OFFICE_ROLES = ['SUPER_ADMIN', 'ICT_ADMIN', 'REGISTRY_OFFICER', 'FINANCE_OFFICER', 'CARD_OFFICER', 'MANAGEMENT', 'LIBRARIAN'];
+const initials = (name: string) => name.split(/s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const roleName = (code: string) => code.replace(/_/g, ' ').toLowerCase().replace(/w/g, (c) => c.toUpperCase());
 
 export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -47,6 +53,9 @@ export function App() {
   // offline, /auth/me comes from this device's saved copy, so a signed-in officer keeps working
   const load = useCallback(async () => { try { const m = await api<Me>('GET', '/auth/me'); offline.setOwner(m.id); setMe(m); } catch { setMe(null); } }, []);
   useEffect(() => { void load(); }, [load]);
+  const staff = me && me.userType === 'STAFF' ? me : null;
+  // signed in: the person's role colours; signed out: the sign-in page picks its own portal colours
+  useRoleTheme(staff ? roleSlugFor(staff.roles) : undefined);
   useEffect(() => {
     const on = () => { setPath(hash()); setMenu(false); };
     window.addEventListener('hashchange', on);
@@ -61,31 +70,40 @@ export function App() {
   // the home address opens the first page the role may use (a card officer has no Overview)
   const current = allowed.find((r) => r.path === path) ?? (path === '/' ? fallback : undefined) ?? null;
 
+  const slug = roleSlugFor(me.roles);
+  const field = me.roles.some((r) => FIELD_ROLES.includes(r)) && !me.roles.some((r) => OFFICE_ROLES.includes(r));
+  const quick = allowed.slice(0, 4);
+  const signOut = async () => { await api('POST', '/auth/logout', {}).catch(() => undefined); await offline.forget(); setMe(null); };
+
   return (
+    <MeContext.Provider value={me}>
     <div className="kiu-shell">
       <aside className="kiu-side" data-open={menu} aria-label="Sidebar">
-        <div className="kiu-row" style={{ justifyContent: 'space-between', padding: '6px 12px 14px' }}>
-          <div className="kiu-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
-            <span aria-hidden style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 9, background: 'var(--gold)', color: 'var(--ink)', fontWeight: 700, fontSize: '.85rem' }}>KIU</span>
-            <span style={{ display: 'grid', lineHeight: 1.2 }}><strong style={{ fontSize: '1rem' }}>KIU Admin</strong><span style={{ fontSize: '.75rem', color: '#9FB0D0' }}>Smart Card Console</span></span>
-          </div>
+        <div className="kiu-side-head">
+          <a href="#/" className="kiu-brand" style={{ textDecoration: 'none' }} title="Home"><BrandLogo size={42} subtitle="Staff console" /></a>
           <button type="button" className="kiu-iconbtn kiu-menu-btn" aria-label="Close menu" onClick={() => setMenu(false)}><X size={20} aria-hidden /></button>
         </div>
         <nav aria-label="Primary">
           {allowed.map((r) => <a key={r.path} href={`#${r.path}`} aria-current={current?.path === r.path ? 'page' : undefined}>{r.icon}{r.label}</a>)}
         </nav>
+        <div className="kiu-side-foot kiu-stack" style={{ display: 'grid', gap: 8 }}>
+          <RolePill slug={slug} />
+          <span>{roleTheme(slug).scope}</span>
+        </div>
       </aside>
       <div>
         <header className="kiu-top">
           <button type="button" className="kiu-iconbtn kiu-menu-btn" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(true)} data-testid="menu-btn"><Menu size={20} aria-hidden /></button>
+          <a href="#/" className="kiu-top-brand" title="Home"><BrandLogo size={36} wordmark={false} /></a>
           <div data-testid="whoami" className="kiu-row" style={{ marginLeft: 'auto', gap: 10, flexWrap: 'nowrap', minWidth: 0 }}>
-            <span aria-hidden style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, flex: 'none', borderRadius: '50%', background: 'var(--aqua)', color: 'var(--primary)', fontWeight: 700, fontSize: '.85rem' }}>{me.displayName.split(/s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>
+            <span className="kiu-avatar" aria-hidden>{initials(me.displayName)}</span>
             <span className="kiu-hide-sm" style={{ display: 'grid', lineHeight: 1.25, minWidth: 0 }}>
               <strong style={{ fontSize: '.9rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.displayName}</strong>
-              <span className="muted" style={{ fontSize: '.76rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.roles.map((r) => r.replace(/_/g, ' ').toLowerCase().replace(/w/g, (c) => c.toUpperCase())).join(', ')}</span>
+              <span className="muted" style={{ fontSize: '.76rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.roles.map(roleName).join(', ')}</span>
             </span>
           </div>
-          <Button variant="secondary" aria-label="Sign out" data-testid="signout" onClick={async () => { await api('POST', '/auth/logout', {}).catch(() => undefined); await offline.forget(); setMe(null); }}><LogOut size={16} aria-hidden /><span className="kiu-hide-sm">Sign out</span></Button>
+          <ColorModeSwitcher compact />
+          <Button variant="secondary" aria-label="Sign out" data-testid="signout" onClick={() => void signOut()}><LogOut size={16} aria-hidden /><span className="kiu-hide-sm">Sign out</span></Button>
         </header>
         <main className="kiu-main" id="main">
           <OfflineBar onSync={() => void offline.syncNow()} onDismiss={(id) => void offline.dismiss(id)} />
@@ -94,8 +112,16 @@ export function App() {
             : <Banner tone="warn">Your account has no console permissions yet. Ask an administrator.</Banner>}
         </main>
       </div>
+      {field && quick.length > 0 && (
+        <nav className="kiu-quicknav" aria-label="Quick actions" data-testid="quicknav">
+          {quick.map((r) => <a key={r.path} href={`#${r.path}`} aria-current={current?.path === r.path ? 'page' : undefined}>{r.icon}<span>{r.label}</span></a>)}
+          <button type="button" onClick={() => setMenu(true)}><LayoutGrid size={18} aria-hidden /><span>More</span></button>
+        </nav>
+      )}
       <AssistantPanel key={me.id} intro={assistantIntro} send={assistantSend} />
+      <Toaster />
       {menu && <div className="kiu-backdrop" style={{ zIndex: 30 }} aria-hidden onClick={() => setMenu(false)} />}
     </div>
+    </MeContext.Provider>
   );
 }

@@ -1,6 +1,6 @@
-import { Banner, Button, Card, EmptyState, Field, PasswordField, Skeleton, StatusChip, TextArea, type Tone } from '@kiu/ui';
+import { Banner, BrandLogo, Button, Card, ColorModeSwitcher, EmptyState, Field, PasswordField, RoleHero, Skeleton, StatusChip, TextArea, type Tone } from '@kiu/ui';
 import { Building2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError, api } from '../lib/api';
 import { IdbKeyStorage } from '../lib/wallet';
 
@@ -179,6 +179,13 @@ export function AccountPage({ me, onLogout }: { me: { email: string; displayName
         <p><b>{me.displayName}</b><br /><span className="muted">{me.email}{me.student ? ` · ${me.student.regNo}` : ''}</span></p>
         <Button variant="secondary" onClick={onLogout} data-testid="logout">Sign out</Button>
       </Card>
+      <Card className="kiu-stack">
+        <h2>Appearance</h2>
+        <div className="kiu-row" style={{ justifyContent: 'space-between' }}>
+          <p className="muted" style={{ margin: 0, flex: '1 1 220px' }}>Pick the colour mode that is easiest on your eyes. It is saved on this phone.</p>
+          <ColorModeSwitcher align="right" />
+        </div>
+      </Card>
       <FaceSettings />
       <Card className="kiu-stack">
         <h2>Lost your phone or card?</h2>
@@ -201,6 +208,21 @@ export function AccountPage({ me, onLogout }: { me: { email: string; displayName
   );
 }
 
+function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return (
+    <div className="kiu-auth">
+      <header className="kiu-auth-top">
+        <BrandLogo size={44} subtitle="Student wallet" />
+        <ColorModeSwitcher />
+      </header>
+      <main className="kiu-auth-main">
+        <RoleHero slug="student" eyebrow={<span>Students</span>} title={<h1>{title}</h1>} subtitle={subtitle} testId="login-hero" />
+        {children}
+      </main>
+    </div>
+  );
+}
+
 export function Login({ onLoggedIn, onCreateAccount }: { onLoggedIn: () => void; onCreateAccount: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -218,9 +240,8 @@ export function Login({ onLoggedIn, onCreateAccount }: { onLoggedIn: () => void;
     } finally { setBusy(false); }
   };
   return (
-    <main className="kiu-page" style={{ maxWidth: 480 }}>
-      <h1>KIU Wallet</h1>
-      <Card className="kiu-stack">
+    <AuthLayout title="KIU Wallet" subtitle="Your student card on your phone: one QR code for gates, library, exams, hostels and meals.">
+      <Card className="kiu-stack kiu-auth-card">
         <form className="kiu-stack" onSubmit={submit}>
           <Field id="email" label="University email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -230,7 +251,7 @@ export function Login({ onLoggedIn, onCreateAccount }: { onLoggedIn: () => void;
         <button type="button" className="kiu-btn secondary block" onClick={onCreateAccount} data-testid="go-register">New here? Create an account</button>
         <p className="kiu-hint">Prototype with fictional data. Not an official KIU service.</p>
       </Card>
-    </main>
+    </AuthLayout>
   );
 }
 
@@ -254,9 +275,8 @@ export function Register({ onRegistered, onBack }: { onRegistered: () => void; o
     } finally { setBusy(false); }
   };
   return (
-    <main className="kiu-page" style={{ maxWidth: 480 }}>
-      <h1>Create your account</h1>
-      <Card className="kiu-stack">
+    <AuthLayout title="Create your account" subtitle="Use the registration number Registry gave you. Your card is issued by the card office.">
+      <Card className="kiu-stack kiu-auth-card">
         <form className="kiu-stack" onSubmit={submit}>
           <Field id="reg-no" label="Registration number" hint="As issued by Registry, e.g. 2023-BCS-001" value={regNo} onChange={(e) => setRegNo(e.target.value)} autoComplete="off" />
           <Field id="reg-email" label="University email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -268,6 +288,6 @@ export function Register({ onRegistered, onBack }: { onRegistered: () => void; o
         <button type="button" className="kiu-btn secondary block" onClick={onBack} data-testid="go-login">Already have an account? Sign in</button>
         <p className="kiu-hint">Prototype with fictional data. Not an official KIU service. Your registration number must already be on file with Registry.</p>
       </Card>
-    </main>
+    </AuthLayout>
   );
 }

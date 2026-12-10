@@ -1,9 +1,10 @@
-import { Banner, Button, Card, DataTable, Field, Modal, Pager, PasswordField, Skeleton, StatusChip } from '@kiu/ui';
+import { Banner, Button, Card, DataTable, Field, Modal, Pager, PasswordField, RowActions, Skeleton, StatusChip, TextArea, toast } from '@kiu/ui';
+import { Ban, PauseCircle, PlayCircle, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
 import { fmt, qs, useApi, type Paged } from '../lib/hooks';
-import { PageHeader, ReasonModal, SEVERITY_TONE, errText } from '../components/Common';
+import { DeleteModal, EditModal, PageHeader, ReasonModal, SEVERITY_TONE, errText, recordActions } from '../components/Common';
 
 // ───────────────────────── access logs ─────────────────────────
 interface Log { id: string; occurredAt: string; decision: 'GRANT' | 'DENY'; reasonCode: string; message: string; authMethod: string; offline: boolean; processingMs: number | null; service: { code: string } | null; reader: { code: string } | null; student: { regNo: string; fullName: string } | null }
@@ -125,6 +126,10 @@ export function Users({ me }: { me: Me }) {
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   const [change, setChange] = useState<{ u: UserRow; status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED' } | null>(null);
+  const [editing, setEditing] = useState<UserRow | null>(null);
+  const [roling, setRoling] = useState<UserRow | null>(null);
+  const [deleting, setDeleting] = useState<UserRow | null>(null);
+  const isSuper = me.roles.includes('SUPER_ADMIN');
   const { data, error, loading, reload } = useApi<Paged<UserRow>>(`/users${qs({ q: q.trim() || undefined, userType: 'STAFF', page, pageSize: 15 })}`);
   const manage = can(me, 'users.manage');
   return (
@@ -140,19 +145,72 @@ export function Users({ me }: { me: Me }) {
             { key: 'status', header: 'Status', render: (u) => <StatusChip tone={u.status === 'ACTIVE' ? 'grant' : 'deny'}>{u.status}</StatusChip> },
             { key: 'mfaEnabled', header: 'MFA', render: (u) => (u.mfaEnabled ? <StatusChip tone="grant">On</StatusChip> : <StatusChip tone="warn">Off</StatusChip>) },
             { key: 'lastLoginAt', header: 'Last sign-in', render: (u) => fmt(u.lastLoginAt) },
-            { key: 'a', header: '', render: (u) => manage && u.id !== me.id ? (u.status === 'ACTIVE'
-              ? <Button variant="secondary" onClick={() => setChange({ u, status: 'SUSPENDED' })}>Suspend</Button>
-              : <Button variant="secondary" onClick={() => setChange({ u, status: 'ACTIVE' })}>Reactivate</Button>) : null },
+            { key: 'a', header: 'Actions', className: 'actions', render: (u) => {
+              // Super Administrator accounts can only be changed by another Super Administrator (enforced by the API too).
+              if (!manage || u.id === me.id || (u.roles.includes('SUPER_ADMIN') && !isSuper)) return null;
+              return <RowActions label={`Actions for ${u.displayName}`} actions={recordActions({
+                onEdit: () => setEditing(u), editLabel: 'Edit name',
+                onDelete: () => setDeleting(u),
+                extra: [
+                  { key: 'roles', label: 'Change roles', icon: <ShieldCheck aria-hidden />, onSelect: () => setRoling(u) },
+                  ...(u.status === 'ACTIVE'
+                    ? [{ key: 'suspend', label: 'Suspend', icon: <PauseCircle aria-hidden />, quick: true, onSelect: () => setChange({ u, status: 'SUSPENDED' }) },
+                       { key: 'disable', label: 'Disable (left KIU)', icon: <Ban aria-hidden />, danger: true, onSelect: () => setChange({ u, status: 'DISABLED' }) }]
+                    : [{ key: 'reactivate', label: 'Reactivate', icon: <PlayCircle aria-hidden />, quick: true, onSelect: () => setChange({ u, status: 'ACTIVE' }) }]),
+                ],
+              })} />;
+            } },
           ]} />
           {data && <Pager page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPage={setPage} />}
         </>)}
       </Card>
       <RolesCard />
       {creating && <NewUser me={me} onClose={() => setCreating(false)} onDone={() => { setCreating(false); reload(); }} />}
-      {change && <ReasonModal title={`${change.status === 'ACTIVE' ? 'Reactivate' : 'Suspend'} ${change.u.displayName}`} confirmLabel="Confirm" danger={change.status !== 'ACTIVE'}
-        intro={change.status !== 'ACTIVE' ? 'Their sessions end immediately.' : undefined} onClose={() => setChange(null)}
-        onConfirm={async (reason) => { await api('PATCH', `/users/${change.u.id}`, { status: change.status, reason }); reload(); }} />}
+      {change && <ReasonModal title={`${change.status === 'ACTIVE' ? 'Reactivate' : change.status === 'DISABLED' ? 'Disable' : 'Suspend'} ${change.u.displayName}`} confirmLabel="Confirm" danger={change.status !== 'ACTIVE'}
+        intro={change.status === 'DISABLED' ? 'For staff who have left: their sessions end now and they can no longer sign in. The account and its history stay for the audit trail.' : change.status !== 'ACTIVE' ? 'Their sessions end immediately.' : undefined} onClose={() => setChange(null)}
+        onConfirm={async (reason) => { await api('PATCH', `/users/${change.u.id}`, { status: change.status, reason }); toast('Changes saved successfully'); reload(); }} />}
+      {editing && <EditModal title={`Edit ${editing.displayName}`} onClose={() => setEditing(null)}
+        fields={[{ key: 'displayName', label: 'Full name', required: true }]} initial={{ displayName: editing.displayName }}
+        onSave={async (changed, reason) => { await api('PATCH', `/users/${editing.id}`, { ...changed, reason }); reload(); }} />}
+      {roling && <RolesModal me={me} user={roling} onClose={() => setRoling(null)} onDone={reload} />}
+      {deleting && <DeleteModal what="staff account" name={`${deleting.displayName} (${deleting.email})`}
+        saferLabel={deleting.status === 'ACTIVE' ? 'Disable instead' : undefined} onSafer={() => setChange({ u: deleting, status: 'DISABLED' })}
+        onClose={() => setDeleting(null)} onConfirm={async (reason) => { await api('POST', `/users/${deleting.id}/remove`, { reason }); reload(); }} />}
     </div>
+  );
+}
+
+function RolesModal({ me, user, onClose, onDone }: { me: Me; user: UserRow; onClose: () => void; onDone: () => void }) {
+  const roles = useApi<RoleRow[]>('/roles');
+  const [sel, setSel] = useState<string[]>(user.roles);
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const assignable = (roles.data ?? []).filter((r) => r.code !== 'STUDENT' && (r.code !== 'SUPER_ADMIN' || me.roles.includes('SUPER_ADMIN')));
+  const same = sel.length === user.roles.length && sel.every((c) => user.roles.includes(c));
+  return (
+    <Modal title={`Roles for ${user.displayName}`} onClose={onClose}>
+      <form className="kiu-stack" onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true); setErr(null);
+        try { await api('PATCH', `/users/${user.id}`, { roleCodes: sel, reason: reason.trim() }); toast('Changes saved successfully'); onDone(); onClose(); } catch (x) { setErr(errText(x)); setBusy(false); }
+      }}>
+        <p className="muted" style={{ margin: 0 }}>Their sessions end so the new permissions apply at their next sign-in. Up to five roles.</p>
+        <fieldset style={{ border: 'var(--border)', borderRadius: 14, padding: 12 }}>
+          <legend style={{ fontWeight: 800 }}>Roles</legend>
+          {assignable.map((r) => (
+            <label key={r.code} className="kiu-row" style={{ minHeight: 44, flexWrap: 'nowrap' }}>
+              <input type="checkbox" checked={sel.includes(r.code)} onChange={(e) => setSel(e.target.checked ? [...sel, r.code] : sel.filter((c) => c !== r.code))} style={{ width: 22, height: 22 }} /> <span><strong>{r.name}</strong> <span className="muted">{r.description}</span></span>
+            </label>
+          ))}
+        </fieldset>
+        <TextArea id="roles-reason" label="Reason (recorded in the audit trail, 5+ characters)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        {err && <Banner tone="deny">{err}</Banner>}
+        <div className="kiu-row">
+          <Button type="submit" disabled={busy || same || sel.length === 0 || sel.length > 5 || reason.trim().length < 5} data-testid="roles-save">{busy ? 'Saving…' : 'Save roles'}</Button>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

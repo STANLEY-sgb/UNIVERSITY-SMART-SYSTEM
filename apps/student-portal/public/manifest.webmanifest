@@ -1,17 +1,30 @@
 {
-  "name": "KIU-USCAS Wallet",
+  "name": "KIU Smart Card System Wallet",
   "short_name": "KIU Wallet",
+  "description": "KIU Smart Card System student wallet: your virtual campus ID card with a rotating QR code, access status and history.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0B1B3F",
-  "theme_color": "#0B1B3F",
+  "background_color": "#09131C",
+  "theme_color": "#09131C",
   "icons": [
     {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ],
-  "scope": "./"
+  ]
 }

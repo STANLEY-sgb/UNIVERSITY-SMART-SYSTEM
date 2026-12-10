@@ -41,6 +41,11 @@ Staff keep the facts behind those rules up to date: Registry (registration and c
 3. If you were given a **temporary password** (new staff, or after a reset), the console asks you to **choose your own password** (at least 12 characters).
 4. From then on: email + password (+ the 6-digit code for administrators).
 
+### Department portals and colours
+The sign-in page shows the **KIU Smart Card System** seal and a row of **department portals** (All staff, Super Administrator, ICT, Card Office, Finance, Registry, Library, Security, …). Picking one only changes the colours; everyone signs in the same way. Each office can bookmark its own portal, for example `https://kiu-uscas.vercel.app/?role=finance-officer`. After sign-in the console wears **your role's colours** (the badge at the top of every page names your role).
+
+**Colour mode** (the swatch button at the top of every page, on the sign-in page and under Settings → Appearance, and Account → Appearance in the wallet): **Warm cream** (default), **Soft light**, **Sage calm**, **Twilight** and **Obsidian** (dark). The choice is remembered on that device. A Super Administrator can preview all 13 role colour schemes under **Settings → Appearance → Role theme previewer**.
+
 ### Students (wallet)
 Students create their own account (see section 5.1). They need their **registration number** and, if Registry recorded one, **the same email address** Registry has.
 
@@ -105,7 +110,29 @@ reg_no,full_name,programme_code,year_of_study,email
 | **Access logs** | Every scan: who, where, result, reason, online or offline. Filter by registration number. |
 | **Alerts** | Security alerts (lost-card use, replayed codes, suspicious readers). **Acknowledge** with a note. |
 | **Audit trail** | Every staff change with before and after values and the reason. Tamper-evident (hash-chained). |
-| **Staff & roles** | Add staff, **Suspend** (their sessions end at once) or **Reactivate**, and see each role's permissions. |
+| **Staff & roles** | Add staff; per account: **Edit name**, **Change roles**, **Suspend** (sessions end at once), **Disable** (staff who have left), **Reactivate**, **Delete**. Only a Super Administrator can change or delete a Super Administrator account. See each role's permissions. |
+
+### 4.1 Correcting mistakes: edit, rename, delete
+
+Every list row that you are allowed to change has a **⋮** button (on a wide screen the most common action, such as **Edit**, is also shown next to it). On a phone the menu opens as a sheet from the bottom of the screen.
+
+* **Edit / rename**: the form opens pre-filled. Change what was wrong, give a **reason** (recorded in the audit trail) and press **Save changes**. A short "Changes saved successfully" message confirms it.
+* **Delete** is for records **created by mistake**. You confirm and give a reason. If anything still depends on the record, the system **refuses** and tells you what to do instead, with a button for it:
+
+| Record | Can be edited | Deleted only when… | Otherwise |
+|---|---|---|---|
+| Department | name, faculty | it has no programmes or course units | rename it |
+| Programme | name, department, duration | no student is on it | rename it |
+| Course unit | title, department, credit units | no enrolments, exams or lectures | rename it |
+| Hostel | name, beds | it never had a resident | rename it |
+| Venue | name, capacity, opening hours | no readers, exams, lectures, hostel or access history | rename it |
+| Lecture | room, day, times (clash-checked) | (Remove, as before) | |
+| Examination | hall, start, end (before anyone is admitted; the entry window moves with it; a new hall clears seats) | (Cancel, as before) | |
+| Library loan | item, title, due date (overdue status recalculated) | (Mark returned) | |
+| Student | reg. no. (only until a card is issued), name, programme, year, email, phone | no card and no access history; the record is kept hidden for the audit trail | **Suspend** |
+| Staff account | name, roles, status | the person never signed in and made no changes | **Disable** |
+
+**Roles never edit beyond their office.** University Management is strictly read-only. Hiding a button is not the protection: the server refuses any change a role is not allowed to make.
 
 ---
 
@@ -242,6 +269,9 @@ If any step does not behave as described, note the step number and what you saw.
 ---
 
 ## 11. Known limitations (honest list)
+
+* The role names and their permissions are fixed by the system (they cannot be renamed or deleted); staff are moved between roles with **Change roles**.
+* The system seal appears in browser tabs, on phone home screens and in link previews at once. Search engines (Google, Bing) show it in results only after they re-crawl the site; registering the domain in Google Search Console speeds that up.
 
 * **The KIU Assistant needs a Gemini API key for AI answers.** Without one it gives basic answers (the person's own situation plus the matching how-to). It explains; it cannot change records. See [ASSISTANT.md](ASSISTANT.md).
 * **No email delivery yet.** The system has a "forgot password" step, but no mail server is connected, so reset codes are not delivered. Until one is configured, a forgotten password must be reset by the system owner directly.

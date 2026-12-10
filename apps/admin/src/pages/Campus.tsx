@@ -1,9 +1,9 @@
-import { Banner, Button, Card, DataTable, Field, Modal, Pager, Skeleton, StatusChip } from '@kiu/ui';
+import { Banner, Button, Card, DataTable, Field, Modal, Pager, RowActions, Skeleton, StatusChip } from '@kiu/ui';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
 import { qs, useApi, type Paged } from '../lib/hooks';
-import { PageHeader, ReasonModal, errText } from '../components/Common';
+import { DeleteModal, EditModal, PageHeader, ReasonModal, errText, recordActions } from '../components/Common';
 
 // ───────────────────────── Departments, programmes, course units & enrolments ─────────────────────────
 
@@ -14,6 +14,11 @@ export function Academic({ me }: { me: Me }) {
   const depts = useApi<Department[]>('/departments');
   const progs = useApi<Programme[]>('/programmes');
   const manage = can(me, 'registry.manage');
+  const [dEdit, setDEdit] = useState<Department | null>(null);
+  const [dDel, setDDel] = useState<Department | null>(null);
+  const [pEdit, setPEdit] = useState<Programme | null>(null);
+  const [pDel, setPDel] = useState<Programme | null>(null);
+  const deptOptions = (depts.data ?? []).map((d) => ({ value: d.code, label: `${d.code} · ${d.name}` }));
 
   const [df, setDf] = useState({ code: '', name: '', faculty: '' });
   const [dErr, setDErr] = useState<string | null>(null);
@@ -56,6 +61,7 @@ export function Academic({ me }: { me: Me }) {
             { key: 'n', header: 'Name', render: (x) => x.name },
             { key: 'f', header: 'Faculty', render: (x) => x.faculty },
             { key: 'p', header: 'Programmes', render: (x) => x.programmes },
+            ...(manage ? [{ key: 'a', header: 'Actions', className: 'actions', render: (x: Department) => <RowActions label={`Actions for department ${x.code}`} actions={recordActions({ onEdit: () => setDEdit(x), onDelete: () => setDDel(x), editLabel: 'Edit / rename' })} /> }] : []),
           ]} />
         )}
       </Card>
@@ -82,10 +88,23 @@ export function Academic({ me }: { me: Me }) {
             { key: 'n', header: 'Name', render: (x) => x.name },
             { key: 'd', header: 'Department', render: (x) => x.departmentCode },
             { key: 'y', header: 'Duration', render: (x) => `${x.durationYears} yr${x.durationYears === 1 ? '' : 's'}` },
+            ...(manage ? [{ key: 'a', header: 'Actions', className: 'actions', render: (x: Programme) => <RowActions label={`Actions for programme ${x.code}`} actions={recordActions({ onEdit: () => setPEdit(x), onDelete: () => setPDel(x), editLabel: 'Edit / rename' })} /> }] : []),
           ]} />
         )}
       </Card>
       <Courses manage={manage} departments={depts.data ?? []} />
+      {dEdit && <EditModal title={`Edit department ${dEdit.code}`} onClose={() => setDEdit(null)}
+        fields={[{ key: 'name', label: 'Name', required: true }, { key: 'faculty', label: 'Faculty', required: true }]}
+        initial={{ name: dEdit.name, faculty: dEdit.faculty }}
+        onSave={async (changed, reason) => { await api('PATCH', `/departments/${encodeURIComponent(dEdit.code)}`, { ...changed, reason }); depts.reload(); }} />}
+      {dDel && <DeleteModal what="department" name={`${dDel.code} · ${dDel.name}`} saferLabel="Rename instead" onSafer={() => setDEdit(dDel)} onClose={() => setDDel(null)}
+        onConfirm={async (reason) => { await api('POST', `/departments/${encodeURIComponent(dDel.code)}/remove`, { reason }); depts.reload(); }} />}
+      {pEdit && <EditModal title={`Edit programme ${pEdit.code}`} onClose={() => setPEdit(null)}
+        fields={[{ key: 'name', label: 'Name', required: true }, { key: 'departmentCode', label: 'Department', type: 'select', options: deptOptions }, { key: 'durationYears', label: 'Duration (years, 1-8)', type: 'number', required: true }]}
+        initial={{ name: pEdit.name, departmentCode: pEdit.departmentCode, durationYears: String(pEdit.durationYears) }}
+        onSave={async (changed, reason) => { await api('PATCH', `/programmes/${encodeURIComponent(pEdit.code)}`, { ...changed, ...(changed.durationYears ? { durationYears: Number(changed.durationYears) } : {}), reason }); progs.reload(); depts.reload(); }} />}
+      {pDel && <DeleteModal what="programme" name={`${pDel.code} · ${pDel.name}`} saferLabel="Rename instead" onSafer={() => setPEdit(pDel)} onClose={() => setPDel(null)}
+        onConfirm={async (reason) => { await api('POST', `/programmes/${encodeURIComponent(pDel.code)}/remove`, { reason }); progs.reload(); depts.reload(); }} />}
     </div>
   );
 }
@@ -101,6 +120,8 @@ function Courses({ manage, departments }: { manage: boolean; departments: Depart
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [roster, setRoster] = useState<Course | null>(null);
+  const [cEdit, setCEdit] = useState<Course | null>(null);
+  const [cDel, setCDel] = useState<Course | null>(null);
 
   const run = async (fn: () => Promise<string>) => {
     setBusy(true); setErr(null); setNotice(null);
@@ -155,8 +176,15 @@ function Courses({ manage, departments }: { manage: boolean; departments: Depart
           { key: 'd', header: 'Department', render: (x) => x.departmentCode },
           { key: 'u', header: 'Credit units', render: (x) => x.creditUnits },
           { key: 'e', header: 'Enrolled (this semester)', render: (x) => <Button variant="secondary" onClick={() => setRoster(x)} data-testid={`roster-${x.code}`}>{x.enrolled} student{x.enrolled === 1 ? '' : 's'}</Button> },
+          ...(manage ? [{ key: 'a', header: 'Actions', className: 'actions', render: (x: Course) => <RowActions label={`Actions for course ${x.code}`} actions={recordActions({ onEdit: () => setCEdit(x), onDelete: () => setCDel(x), editLabel: 'Edit / rename' })} /> }] : []),
         ]} />
       )}
+      {cEdit && <EditModal title={`Edit course unit ${cEdit.code}`} onClose={() => setCEdit(null)}
+        fields={[{ key: 'title', label: 'Title', required: true }, { key: 'departmentCode', label: 'Department', type: 'select', options: departments.map((d) => ({ value: d.code, label: `${d.code} · ${d.name}` })) }, { key: 'creditUnits', label: 'Credit units (1-20)', type: 'number', required: true }]}
+        initial={{ title: cEdit.title, departmentCode: cEdit.departmentCode, creditUnits: String(cEdit.creditUnits) }}
+        onSave={async (changed, reason) => { await api('PATCH', `/courses/${encodeURIComponent(cEdit.code)}`, { ...changed, ...(changed.creditUnits ? { creditUnits: Number(changed.creditUnits) } : {}), reason }); courses.reload(); }} />}
+      {cDel && <DeleteModal what="course unit" name={`${cDel.code} · ${cDel.title}`} saferLabel="Rename instead" onSafer={() => setCEdit(cDel)} onClose={() => setCDel(null)}
+        onConfirm={async (reason) => { await api('POST', `/courses/${encodeURIComponent(cDel.code)}/remove`, { reason }); courses.reload(); }} />}
       {roster && <Roster course={roster} manage={manage} onClose={() => setRoster(null)} onChanged={courses.reload} />}
     </Card>
   );
@@ -203,6 +231,9 @@ export function Hostels({ me }: { me: Me }) {
   const { data, error, loading, reload } = useApi<Paged<Allocation>>(`/hostels/allocations${qs({ hostel: hostel || undefined, page, pageSize: 15 })}`);
   const manage = can(me, 'hostel.manage');
   const [hf, setHf] = useState({ code: '', name: '', capacity: '' });
+  const [hEdit, setHEdit] = useState<Hostel | null>(null);
+  const [hDel, setHDel] = useState<Hostel | null>(null);
+  const [moving, setMoving] = useState<Allocation | null>(null);
   const addHostel = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null); setNotice(null);
     try {
@@ -224,7 +255,18 @@ export function Hostels({ me }: { me: Me }) {
   return (
     <div className="kiu-stack">
       <PageHeader title="Hostels" />
-      {hostels.data && <div className="kiu-row">{hostels.data.map((h) => <StatusChip key={h.id} tone="info">{h.name}: {h.residents} residents</StatusChip>)}</div>}
+      {hostels.data && (
+        <Card className="kiu-stack">
+          <h2>Hostels</h2>
+          <DataTable testId="hostels" rows={hostels.data} empty="No hostels yet." columns={[
+            { key: 'c', header: 'Code', render: (h) => <span className="mono">{h.code}</span> },
+            { key: 'n', header: 'Name', render: (h) => h.name },
+            { key: 'v', header: 'Door venue', render: (h) => <span className="mono">{h.venueCode}</span> },
+            { key: 'r', header: 'Residents', render: (h) => <StatusChip tone="info">{h.residents} resident{h.residents === 1 ? '' : 's'}</StatusChip> },
+            ...(manage ? [{ key: 'a', header: 'Actions', className: 'actions', render: (h: Hostel) => <RowActions label={`Actions for hostel ${h.code}`} actions={recordActions({ onEdit: () => setHEdit(h), onDelete: () => setHDel(h), editLabel: 'Rename / beds' })} /> }] : []),
+          ]} />
+        </Card>
+      )}
       {manage && (
         <Card>
           <form className="kiu-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }} onSubmit={addHostel}>
@@ -273,7 +315,7 @@ export function Hostels({ me }: { me: Me }) {
               { key: 'student', header: 'Student', render: (a) => `${a.student.fullName} (${a.student.regNo})` },
               { key: 'hostel', header: 'Hostel', render: (a) => a.hostel.name },
               { key: 'room', header: 'Room', render: (a) => a.roomNo ?? '—' },
-              { key: 'actions', header: 'Actions', render: (a) => manage ? <Button variant="secondary" onClick={() => setEnding(a)} data-testid={`end-${a.student.regNo}`}>End allocation</Button> : null },
+              { key: 'actions', header: 'Actions', className: 'actions', render: (a) => manage ? <div className="kiu-row" style={{ justifyContent: 'flex-end', gap: 6 }}><Button variant="secondary" onClick={() => setEnding(a)} data-testid={`end-${a.student.regNo}`}>End allocation</Button><RowActions label={`More for ${a.student.regNo}`} actions={[{ key: 'move', label: 'Change hostel / room', onSelect: () => setMoving(a) }]} /></div> : null },
             ]} />
             {data && <Pager page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPage={setPage} />}
           </>
@@ -281,6 +323,16 @@ export function Hostels({ me }: { me: Me }) {
       </Card>
       {ending && <ReasonModal title="End allocation" intro={`Remove ${ending.student.fullName} from ${ending.hostel.name}? Hostel readers will refuse them from the next scan.`} confirmLabel="End allocation" danger
         onClose={() => setEnding(null)} onConfirm={async (reason) => { await api('POST', `/hostels/allocations/${ending.id}/end`, { reason }); reload(); hostels.reload(); }} />}
+      {moving && <EditModal title={`Move ${moving.student.fullName}`} intro="Re-allocating replaces the current allocation; hostel readers use the new one from the next scan." onClose={() => setMoving(null)} saveLabel="Save allocation"
+        fields={[{ key: 'hostelCode', label: 'Hostel', type: 'select', options: (hostels.data ?? []).map((h) => ({ value: h.code, label: h.name })) }, { key: 'roomNo', label: 'Room' }]}
+        initial={{ hostelCode: moving.hostel.code, roomNo: moving.roomNo ?? '' }}
+        onSave={async (changed, reason) => { await api('POST', '/hostels/allocations', { regNo: moving.student.regNo, hostelCode: changed.hostelCode ?? moving.hostel.code, roomNo: (changed.roomNo ?? moving.roomNo ?? '').trim() || undefined, reason }); reload(); hostels.reload(); }} />}
+      {hEdit && <EditModal title={`Edit hostel ${hEdit.code}`} onClose={() => setHEdit(null)}
+        fields={[{ key: 'name', label: 'Name', required: true }, { key: 'capacity', label: 'Beds', type: 'number', hint: 'Leave unchanged to keep the current bed count' }]}
+        initial={{ name: hEdit.name, capacity: '' }}
+        onSave={async (changed, reason) => { await api('PATCH', `/hostels/${encodeURIComponent(hEdit.code)}`, { ...(changed.name ? { name: changed.name } : {}), ...(changed.capacity ? { capacity: Number(changed.capacity) } : {}), reason }); hostels.reload(); reload(); }} />}
+      {hDel && <DeleteModal what="hostel" name={`${hDel.code} · ${hDel.name}`} saferLabel="Rename instead" onSafer={() => setHEdit(hDel)} onClose={() => setHDel(null)}
+        onConfirm={async (reason) => { await api('POST', `/hostels/${encodeURIComponent(hDel.code)}/remove`, { reason }); hostels.reload(); }} />}
     </div>
   );
 }
@@ -350,6 +402,7 @@ export function Timetable({ me }: { me: Me }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<Lecture | null>(null);
+  const [moving, setMoving] = useState<Lecture | null>(null);
   const manage = can(me, 'registry.manage');
 
   const add = async (e: React.FormEvent) => {
@@ -384,12 +437,16 @@ export function Timetable({ me }: { me: Me }) {
             { key: 'time', header: 'Time', render: (l) => `${l.startsAt}–${l.endsAt}` },
             { key: 'course', header: 'Course', render: (l) => `${l.courseCode} ${l.courseTitle}` },
             { key: 'room', header: 'Room', render: (l) => l.venueName },
-            { key: 'actions', header: 'Actions', render: (l) => manage ? <Button variant="secondary" onClick={() => setRemoving(l)} data-testid={`remove-${l.courseCode}-${l.dayOfWeek}`}>Remove</Button> : null },
+            { key: 'actions', header: 'Actions', className: 'actions', render: (l) => manage ? <div className="kiu-row" style={{ justifyContent: 'flex-end', gap: 6 }}><Button variant="secondary" onClick={() => setRemoving(l)} data-testid={`remove-${l.courseCode}-${l.dayOfWeek}`}>Remove</Button><RowActions label={`More for ${l.courseCode}`} actions={[{ key: 'move', label: 'Change room / time', onSelect: () => setMoving(l) }]} /></div> : null },
           ]} />
         )}
       </Card>
       {removing && <ReasonModal title="Remove lecture" intro={`Remove ${removing.courseCode} on ${DAYS[removing.dayOfWeek]} ${removing.startsAt}? A lecture with recorded attendance cannot be removed.`} confirmLabel="Remove lecture" danger
         onClose={() => setRemoving(null)} onConfirm={async (reason) => { await api('POST', `/lectures/${removing.id}/remove`, { reason }); reload(); }} />}
+      {moving && <EditModal title={`Move ${moving.courseCode}`} onClose={() => setMoving(null)}
+        fields={[{ key: 'venueCode', label: 'Room code', required: true }, { key: 'dayOfWeek', label: 'Day', type: 'select', options: DAYS.map((d, i) => ({ value: String(i), label: d })) }, { key: 'startsAt', label: 'From', type: 'time', required: true }, { key: 'endsAt', label: 'Until', type: 'time', required: true }]}
+        initial={{ venueCode: moving.venueCode, dayOfWeek: String(moving.dayOfWeek), startsAt: moving.startsAt, endsAt: moving.endsAt }}
+        onSave={async (changed, reason) => { await api('PATCH', `/lectures/${moving.id}`, { ...changed, ...(changed.venueCode ? { venueCode: changed.venueCode.trim().toUpperCase() } : {}), ...(changed.dayOfWeek ? { dayOfWeek: Number(changed.dayOfWeek) } : {}), reason }); reload(); }} />}
     </div>
   );
 }

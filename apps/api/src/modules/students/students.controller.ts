@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser, ReqMeta, RequestMeta, RequirePermissions } from '../../common/decorators';
-import { CreateStudentDto, ListStudentsQuery, UpdateStudentStatusDto } from './students.dto';
+import { CreateStudentDto, ListStudentsQuery, RemoveStudentDto, UpdateStudentDto, UpdateStudentStatusDto } from './students.dto';
 import { StudentsService } from './students.service';
 
 @ApiTags('students')
@@ -32,5 +32,18 @@ export class StudentsController {
   @Patch(':regNo/status')
   updateStatus(@Param('regNo') regNo: string, @Body() dto: UpdateStudentStatusDto, @CurrentUser() actor: AuthUser, @ReqMeta() meta: RequestMeta) {
     return this.students.updateStatus(regNo, dto, actor, meta);
+  }
+
+  @RequirePermissions('students.update')
+  @Patch(':regNo')
+  update(@Param('regNo') regNo: string, @Body() dto: UpdateStudentDto, @CurrentUser() actor: AuthUser, @ReqMeta() meta: RequestMeta) {
+    return this.students.update(regNo, dto, actor, meta);
+  }
+
+  @RequirePermissions('students.update')
+  @Post(':regNo/remove')
+  @HttpCode(200)
+  remove(@Param('regNo') regNo: string, @Body() dto: RemoveStudentDto, @CurrentUser() actor: AuthUser, @ReqMeta() meta: RequestMeta) {
+    return this.students.remove(regNo, dto, actor, meta);
   }
 }

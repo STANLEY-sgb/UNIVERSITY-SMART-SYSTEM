@@ -11,6 +11,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 test.describe('responsive layout and accessibility (6 widths, wallet + reader)', () => {
   test('wallet: card, access, history and account pages', async ({ page, request }) => {
+    test.setTimeout(180_000); // 24 pages with axe and full-page screenshots, plus writing the trace
     const s = student(1);
     const op = await operatorToken(request);
     const card = await issueCard(request, op, s.regNo);

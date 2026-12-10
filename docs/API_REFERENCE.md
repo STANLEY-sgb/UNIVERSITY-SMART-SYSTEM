@@ -33,6 +33,7 @@ Status: ✅ implemented & tested · 🟡 planned (phase).
 | `GET /users` · `GET /users/:id` | `users.view` | filters `q`, `role`, `userType` |
 | `POST /users` | `users.manage` | policy-checked password; `mustChangePassword`; SUPER_ADMIN grant needs SUPER_ADMIN |
 | `PATCH /users/:id` | `users.manage` | `reason` required for role/status change; no self-modification; revokes sessions |
+| `POST /users/:id/remove` | `users.manage` | `{reason}`; staff only; never self; SUPER_ADMIN targets need a SUPER_ADMIN actor; 409 `IN_USE` if the account ever signed in or authored audit entries (disable instead) |
 | `GET /roles` · `GET /permissions` | `users.view` | |
 | `GET /audit` | `audit.view` | filters `entityType`, `action`, `actorId` |
 | `GET /audit/verify` | `audit.view` | recomputes hash chain → `{ok, checked, brokenAtSeq}` |
@@ -46,6 +47,8 @@ Status: ✅ implemented & tested · 🟡 planned (phase).
 | `GET /students/:id` | `students.view` |
 | `POST /students` | `students.create` — facts start fail-closed |
 | `PATCH /students/:regNo/status` | `students.update` — `reason` mandatory, audited before/after |
+| `PATCH /students/:regNo` | `students.update` — `{regNo?, fullName?, programmeId?, yearOfStudy?, email? ('' clears), phone?, reason}`; 409 `REG_NO_LOCKED` once a card exists |
+| `POST /students/:regNo/remove` | `students.update` — `{reason}`; soft delete (record hidden, reg. no. freed, linked login disabled); 409 `IN_USE` with cards or access history (suspend instead) |
 | `POST /students/import`, `GET /students/:id/eligibility`, `/access-history` | 🟡 P7/P8 |
 
 ## Access decision ✅ (QR route) · other credential types 🟡
@@ -112,6 +115,20 @@ Device-level failures are HTTP errors (401 `READER_AUTH_REQUIRED/READER_UNKNOWN/
 ## Biometrics 🟡 Phase 6 (opt-in, online-only)
 
 `POST /biometrics/enroll/start` · `POST /biometrics/enroll/complete` · `GET /me/biometrics` · `POST /biometrics/revoke` · `DELETE /biometrics/enrollments/:id` · `GET /biometrics/policies` · `POST /readers/:id/face/verify` (1:1) · `POST /readers/:id/face/identify` (1:N, feature-flagged, default off). Responses never contain templates, embeddings, raw captures or scores on reader-facing endpoints.
+
+## Record lifecycle: edit and safe delete ✅
+Every call needs `{reason}` (5–300 chars), runs in one transaction with an audit entry (before/after), and returns 409 `{code: 'IN_USE', message}` naming what still links to the record and what to do instead. Deletes are `POST …/remove` (HTTP 200).
+
+| Method & path | Permission | Editable fields / delete guard |
+|---|---|---|
+| `PATCH /departments/:code` · `POST /departments/:code/remove` | `registry.manage` | `name, faculty` · no programmes or courses |
+| `PATCH /programmes/:code` · `POST /programmes/:code/remove` | `registry.manage` | `name, departmentCode, durationYears` · no students |
+| `PATCH /courses/:code` · `POST /courses/:code/remove` | `registry.manage` | `title, departmentCode, creditUnits` · no enrolments, exams or lectures |
+| `PATCH /lectures/:id` | `registry.manage` | `venueCode, dayOfWeek, startsAt, endsAt` (HH:MM); room clash → 409 |
+| `PATCH /exams/sessions/:id` | `exams.manage` | `venueCode` (exam hall), `startsAt, endsAt` (ISO); refused once attendance exists; entry window shifts with it; new hall clears seats |
+| `PATCH /hostels/:code` · `POST /hostels/:code/remove` | `hostel.manage` | `name, capacity` (renames its door venue) · never had an allocation |
+| `PATCH /settings/venues/:code` · `POST /settings/venues/:code/remove` | `settings.manage` | `name, capacity, opensAt, closesAt` · no readers, exams, lectures, hostel or access logs |
+| `PATCH /library/loans/:id` | `library.manage` | `itemRef, title, dueAt`; recomputes OVERDUE and the student's overdue count |
 
 ## University services ✅ (Finance, Registry, Library) · Phase 7
 Every write needs a `reason` where noted, is audited with before/after, bumps the student's `factsVersion`, and takes effect on the **next** access decision (facts are read live).

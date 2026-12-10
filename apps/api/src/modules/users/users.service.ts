@@ -5,7 +5,7 @@ import { PageQuery, paged } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
-import { CreateUserDto, ListUsersQuery, UpdateUserDto } from './users.dto';
+import { CreateUserDto, ListUsersQuery, RemoveUserDto, UpdateUserDto } from './users.dto';
 
 /** Roles that only a Super Administrator may grant or remove (prevents privilege escalation). */
 const PROTECTED_ROLES = ['SUPER_ADMIN'];
@@ -130,6 +130,29 @@ export class UsersService {
     if (dto.status && dto.status !== 'ACTIVE') await this.auth.revokeAllSessions(id, `status_${dto.status.toLowerCase()}`);
     if (roles) await this.auth.revokeAllSessions(id, 'roles_changed');
     return shape(updated);
+  }
+
+  /**
+   * Deletes a staff account created by mistake. An account that has ever signed in owns audit history, so it must be
+   * suspended or disabled instead; Super Administrator accounts are protected as for every other change.
+   */
+  async remove(id: string, dto: RemoveUserDto, actor: AuthUser, meta: RequestMeta) {
+    const u = await this.prisma.user.findUnique({ where: { id }, select: userSelect });
+    if (!u) throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    const s = shape(u);
+    if (id === actor.id) throw new ForbiddenException({ code: 'SELF_MODIFICATION_BLOCKED', message: 'You cannot delete your own account' });
+    if (u.userType !== 'STAFF') throw new BadRequestException({ code: 'NOT_STAFF', message: 'Student accounts are removed through the student record' });
+    if (s.roles.some((r) => PROTECTED_ROLES.includes(r)) && !actor.roles.includes('SUPER_ADMIN')) {
+      throw new ForbiddenException({ code: 'ESCALATION_BLOCKED', message: 'Only a Super Administrator can modify this account' });
+    }
+    if (u.lastLoginAt || (await this.prisma.auditTrail.count({ where: { actorId: id } })) > 0) {
+      throw new ConflictException({ code: 'IN_USE', message: 'This person has already used the system, so the account cannot be deleted. Suspend or disable it instead; their history stays in the audit trail.' });
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.delete({ where: { id } });
+      await this.audit.record({ actorId: actor.id, action: 'users.delete', entityType: 'User', entityId: id, before: s, reason: dto.reason, requestMeta: meta }, tx);
+    });
+    return { id, removed: true };
   }
 
   async roles() {

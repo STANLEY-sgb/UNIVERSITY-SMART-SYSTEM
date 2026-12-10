@@ -26,7 +26,7 @@ async function snap(page: Page, id: string, sizes: Size[] = ALL, full = false) {
     // a full-page capture would paint the wallet's fixed tab bar mid-page; put it at the end of the page instead
     const fix = full ? await page.addStyleTag({ content: '.kiu-nav { position: static !important; }' }) : null;
     await page.screenshot(opts).catch(() => page.screenshot(opts));
-    await fix?.evaluate((el) => el.remove());
+    await fix?.evaluate((el) => el.parentNode?.removeChild(el));
     index.push(file);
   }
   if (original) await page.setViewportSize(original);
@@ -126,7 +126,7 @@ test('workflow screenshots', async ({ browser, request }) => {
   });
 
   // ── 4. The student's wallet ──
-  let wallet: Awaited<ReturnType<typeof walletPhone>> | null = null;
+  let wallet = null as Awaited<ReturnType<typeof walletPhone>> | null;
   await step('wallet signup', async () => {
     const w = await browser.newContext({ viewport: SIZES.phone });
     const wp = await w.newPage();

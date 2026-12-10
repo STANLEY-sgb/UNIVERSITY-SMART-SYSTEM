@@ -8,18 +8,20 @@ export interface Column<T> { key: string; header: string; render?: (row: T) => R
 export function DataTable<T extends { id?: string }>({ columns, rows, empty, testId, rowKey, onRowClick }: {
   columns: Column<T>[]; rows: T[]; empty?: ReactNode; testId?: string; rowKey?: (r: T, i: number) => string; onRowClick?: (r: T) => void;
 }) {
+  // the actions column stays pinned to the right edge when a wide table scrolls sideways
+  const cls = (c: Column<T>) => c.className ?? (c.key === 'actions' || c.header === 'Actions' ? 'actions' : undefined);
   if (rows.length === 0) return <div className="kiu-empty" data-testid={testId ? `${testId}-empty` : undefined}>{empty ?? 'Nothing to show.'}</div>;
   return (
     <div className="kiu-tablewrap">
       <table className="kiu-table" data-testid={testId}>
-        <thead><tr>{columns.map((c) => <th key={c.key} scope="col">{c.header}</th>)}</tr></thead>
+        <thead><tr>{columns.map((c) => <th key={c.key} scope="col" className={cls(c)}>{c.header}</th>)}</tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={rowKey ? rowKey(r, i) : (r.id ?? i)} className={onRowClick ? 'clickable' : undefined}
               onClick={onRowClick ? () => onRowClick(r) : undefined}
               onKeyDown={onRowClick ? (e) => { if (e.key === 'Enter') onRowClick(r); } : undefined}
               tabIndex={onRowClick ? 0 : undefined}>
-              {columns.map((c) => <td key={c.key} data-label={c.header} className={c.className}><div className="cell">{c.render ? c.render(r) : String((r as Record<string, unknown>)[c.key] ?? '—')}</div></td>)}
+              {columns.map((c) => <td key={c.key} data-label={c.header} className={cls(c)}><div className="cell">{c.render ? c.render(r) : String((r as Record<string, unknown>)[c.key] ?? '—')}</div></td>)}
             </tr>
           ))}
         </tbody>

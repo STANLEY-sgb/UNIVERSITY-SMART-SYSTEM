@@ -1,9 +1,10 @@
-import { Banner, Button, Card, DataTable, Field, Modal, Pager, Skeleton, StatusChip } from '@kiu/ui';
+import { Banner, Button, Card, DataTable, Field, Modal, Pager, RowActions, Skeleton, StatusChip } from '@kiu/ui';
+import { FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
 import { fmt, qs, useApi, type Paged } from '../lib/hooks';
-import { PageHeader, ReasonModal, SecretModal, errText } from '../components/Common';
+import { DeleteModal, EditModal, PageHeader, ReasonModal, SecretModal, errText, recordActions } from '../components/Common';
 
 interface Row { id: string; regNo: string; fullName: string; yearOfStudy: number; accountStatus: string; programme: { code: string; name: string }; cards: { cardNumber: string; status: string }[] }
 interface Overview {
@@ -60,8 +61,9 @@ export function Students({ me }: { me: Me }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<string | null>(null);
-  const { data, error, loading } = useApi<Paged<Row>>(`/students${qs({ q: q.trim() || undefined, accountStatus: status || undefined, page, pageSize: 15 })}`);
+  const [open, setOpen] = useState<{ id: string; mode?: 'edit' | 'delete' } | null>(null);
+  const update = can(me, 'students.update');
+  const { data, error, loading, reload } = useApi<Paged<Row>>(`/students${qs({ q: q.trim() || undefined, accountStatus: status || undefined, page, pageSize: 15 })}`);
 
   return (
     <div className="kiu-stack">
@@ -83,26 +85,33 @@ export function Students({ me }: { me: Me }) {
       <Card>
         {loading && !data ? <Skeleton h={160} /> : (
           <>
-            <DataTable testId="students" rows={data?.data ?? []} onRowClick={(r) => setOpen(r.id)} empty="No students match." columns={[
-              { key: 'regNo', header: 'Reg. no.', render: (r) => <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setOpen(r.id); }}>{r.regNo}</button> },
+            <DataTable testId="students" rows={data?.data ?? []} onRowClick={(r) => setOpen({ id: r.id })} empty="No students match." columns={[
+              { key: 'regNo', header: 'Reg. no.', render: (r) => <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setOpen({ id: r.id }); }}>{r.regNo}</button> },
               { key: 'fullName', header: 'Name' },
               { key: 'programme', header: 'Programme', render: (r) => r.programme.code },
               { key: 'yearOfStudy', header: 'Year' },
               { key: 'accountStatus', header: 'Status', render: (r) => <StatusChip tone={STATUS_TONE[r.accountStatus as keyof typeof STATUS_TONE] ?? 'info'}>{r.accountStatus}</StatusChip> },
               { key: 'cards', header: 'Active card', render: (r) => r.cards[0]?.cardNumber ?? <span className="muted">none</span> },
+              { key: 'actions', header: 'Actions', className: 'actions', render: (r) => <RowActions label={`Actions for ${r.regNo}`} actions={recordActions({
+                extra: [{ key: 'open', label: 'Open record', icon: <FolderOpen aria-hidden />, onSelect: () => setOpen({ id: r.id }) }],
+                ...(update ? { onEdit: () => setOpen({ id: r.id, mode: 'edit' }), onDelete: () => setOpen({ id: r.id, mode: 'delete' }) } : {}),
+              })} /> },
             ]} />
             {data && <Pager page={data.meta.page} totalPages={data.meta.totalPages} total={data.meta.total} onPage={setPage} />}
           </>
         )}
       </Card>
       {creating && <CreateStudentModal onClose={() => setCreating(false)} onCreated={(r) => { setCreated(r); setQ(r); setPage(1); }} />}
-      {open && <StudentModal id={open} me={me} onClose={() => setOpen(null)} />}
+      {open && <StudentModal id={open.id} start={open.mode} me={me} onClose={() => setOpen(null)} onChanged={reload} />}
     </div>
   );
 }
 
-function StudentModal({ id, me, onClose }: { id: string; me: Me; onClose: () => void }) {
+function StudentModal({ id, me, start, onClose, onChanged }: { id: string; me: Me; start?: 'edit' | 'delete'; onClose: () => void; onChanged: () => void }) {
   const { data, error, reload } = useApi<Overview>(`/students/${id}/overview`);
+  const programmes = useApi<{ id: string; code: string; name: string }[]>('/programmes');
+  const [editing, setEditing] = useState(start === 'edit');
+  const [deleting, setDeleting] = useState(start === 'delete');
   const [issued, setIssued] = useState<{ code: string; cardNumber: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -125,8 +134,30 @@ function StudentModal({ id, me, onClose }: { id: string; me: Me; onClose: () => 
     const suspend = statusTo === 'SUSPENDED';
     return <ReasonModal title={suspend ? 'Suspend student' : 'Reactivate student'} danger={suspend}
       intro={<>{data.student.fullName} ({data.student.regNo}). {suspend ? 'Every scan is refused from the next one, and this cannot be overridden at a reader.' : 'Access returns at the next scan, subject to the usual rules.'}</>}
-      confirmLabel={suspend ? 'Suspend' : 'Reactivate'} onClose={() => { setStatusTo(null); reload(); }}
+      confirmLabel={suspend ? 'Suspend' : 'Reactivate'} onClose={() => { setStatusTo(null); reload(); onChanged(); }}
       onConfirm={async (reason) => { await api('PATCH', `/students/${encodeURIComponent(data.student.regNo)}/status`, { accountStatus: statusTo, reason }); }} />;
+  }
+  if (editing && data && programmes.data) {
+    const s = data.student;
+    const current = programmes.data.find((p) => p.code === s.programme.code)?.id ?? '';
+    const locked = (data.cards?.length ?? 0) > 0;
+    return <EditModal title={`Edit ${s.fullName}`} intro="Correct details captured wrongly at registration. Every change is audited." onClose={() => { setEditing(false); if (start === 'edit') onClose(); else reload(); }}
+      fields={[
+        ...(locked ? [] : [{ key: 'regNo', label: 'Registration number', required: true, hint: 'Can change only until a card is issued' }]),
+        { key: 'fullName', label: 'Full name', required: true },
+        { key: 'programmeId', label: 'Programme', type: 'select' as const, options: programmes.data.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` })) },
+        { key: 'yearOfStudy', label: 'Year of study (1-7)', type: 'number' as const, required: true },
+        { key: 'email', label: 'Email (empty to clear)', type: 'email' as const },
+        { key: 'phone', label: 'Phone (empty to clear)' },
+      ]}
+      initial={{ ...(locked ? {} : { regNo: s.regNo }), fullName: s.fullName, programmeId: current, yearOfStudy: String(s.yearOfStudy), email: s.email ?? '', phone: s.phone ?? '' }}
+      onSave={async (changed, reason) => { await api('PATCH', `/students/${encodeURIComponent(s.regNo)}`, { ...changed, ...(changed.yearOfStudy ? { yearOfStudy: Number(changed.yearOfStudy) } : {}), reason }); onChanged(); }} />;
+  }
+  if (deleting && data) {
+    return <DeleteModal what="student record" name={`${data.student.fullName} (${data.student.regNo})`}
+      saferLabel={data.student.accountStatus === 'ACTIVE' ? 'Suspend instead' : undefined} onSafer={() => setStatusTo('SUSPENDED')}
+      onClose={() => { setDeleting(false); if (start === 'delete') onClose(); }}
+      onConfirm={async (reason) => { await api('POST', `/students/${encodeURIComponent(data.student.regNo)}/remove`, { reason }); onChanged(); onClose(); }} />;
   }
   if (registering && data) {
     return <ReasonModal title={registered ? 'Withdraw semester registration' : 'Register for this semester'} danger={registered}
@@ -144,7 +175,8 @@ function StudentModal({ id, me, onClose }: { id: string; me: Me; onClose: () => 
           <div className="kiu-row"><span className="mono">{data.student.regNo}</span><StatusChip tone={STATUS_TONE[data.student.accountStatus as keyof typeof STATUS_TONE] ?? 'info'}>{data.student.accountStatus}</StatusChip>
             <span>{data.student.programme.name} · Year {data.student.yearOfStudy}</span>
             {can(me, 'students.update') && <Button variant={data.student.accountStatus === 'ACTIVE' ? 'danger' : 'secondary'} style={{ marginLeft: 'auto' }} data-testid="toggle-student-status"
-              onClick={() => setStatusTo(data.student.accountStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')}>{data.student.accountStatus === 'ACTIVE' ? 'Suspend' : 'Reactivate'}</Button>}</div>
+              onClick={() => setStatusTo(data.student.accountStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')}>{data.student.accountStatus === 'ACTIVE' ? 'Suspend' : 'Reactivate'}</Button>}
+            {can(me, 'students.update') && <RowActions label="Student record actions" actions={recordActions({ onEdit: () => setEditing(true), onDelete: () => setDeleting(true) })} />}</div>
           <div className="kiu-grid cols-2">
             <Card flat className="kiu-stack">
               <h3>Enrolled course units</h3>

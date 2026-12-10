@@ -1,7 +1,7 @@
 /* App-shell cache so the wallet still loads with no network. The card, QR key and records are kept in IndexedDB by the app. */
-const CACHE = 'kiu-wallet-shell-v3';
+const CACHE = 'kiu-wallet-shell-v4';
 const SCOPE = new URL(self.registration.scope).pathname;
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'manifest.webmanifest', 'icon.svg'].map((p) => new URL(p, self.registration.scope).href)))); });
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'manifest.webmanifest', 'favicon.ico', 'icon-192.png'].map((p) => new URL(p, self.registration.scope).href)))); });
 // drop older caches (earlier versions could hold API answers when the API is proxied under /api on the same origin)
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),

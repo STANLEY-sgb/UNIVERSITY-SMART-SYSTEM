@@ -1,8 +1,8 @@
-import { Banner, Button, Card, DataTable, Field, Skeleton, StatusChip } from '@kiu/ui';
+import { Banner, Button, Card, ColorModeSwitcher, DataTable, Field, RoleThemePreviewer, RowActions, Skeleton, StatusChip } from '@kiu/ui';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
-import { PageHeader, ReasonModal, errText } from '../components/Common';
+import { DeleteModal, EditModal, PageHeader, ReasonModal, errText, recordActions, useMe } from '../components/Common';
 
 interface PolicyView { values: { fine_limit_ugx: number; exam_min_fees_percent: number; gate_direction_required: boolean }; defaults: Record<string, unknown> }
 interface Venue { id: string; code: string; name: string; kind: string; capacity: number | null; opensAt: string | null; closesAt: string | null; readers: number }
@@ -18,7 +18,28 @@ export function Settings() {
       <PolicyCard />
       <VenuesCard />
       <CalendarCard />
+      <ThemeCard />
     </div>
+  );
+}
+
+/** Colour modes are per device; the role identities are fixed per role. Super Administrators can inspect all 13. */
+function ThemeCard() {
+  const me = useMe();
+  return (
+    <Card className="kiu-stack">
+      <h2>Appearance</h2>
+      <div className="kiu-row" style={{ justifyContent: 'space-between' }}>
+        <p className="muted" style={{ margin: 0, flex: '1 1 260px' }}>Each person picks an eye-comfort colour mode on their own device (warm cream is the default). Role colours follow the signed-in person's role, on the sign-in page and across their workspace.</p>
+        <ColorModeSwitcher align="right" />
+      </div>
+      {me?.roles.includes('SUPER_ADMIN') && (
+        <details>
+          <summary data-testid="role-previewer-toggle">Role theme previewer (all 13 roles, in the current colour mode)</summary>
+          <div style={{ marginTop: 12 }}><RoleThemePreviewer /></div>
+        </details>
+      )}
+    </Card>
   );
 }
 
@@ -60,6 +81,8 @@ function PolicyCard() {
 function VenuesCard() {
   const v = useApi<Venue[]>('/settings/venues');
   const [f, setF] = useState({ code: '', name: '', kind: 'LECTURE_ROOM', capacity: '', reason: '' });
+  const [vEdit, setVEdit] = useState<Venue | null>(null);
+  const [vDel, setVDel] = useState<Venue | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const add = async (e: React.FormEvent) => {
@@ -90,8 +113,18 @@ function VenuesCard() {
           { key: 'k', header: 'Kind', render: (x) => x.kind.replace('_', ' ') },
           { key: 'cap', header: 'Capacity', render: (x) => x.capacity ?? '—' },
           { key: 'r', header: 'Readers', render: (x) => x.readers },
+          { key: 'a', header: 'Actions', className: 'actions', render: (x) => <RowActions label={`Actions for venue ${x.code}`} actions={recordActions({ onEdit: () => setVEdit(x), onDelete: () => setVDel(x), editLabel: 'Edit / rename' })} /> },
         ]} />
       )}
+      {vEdit && <EditModal title={`Edit venue ${vEdit.code}`} onClose={() => setVEdit(null)}
+        fields={[{ key: 'name', label: 'Name', required: true }, { key: 'capacity', label: 'Capacity', type: 'number' }, { key: 'opensAt', label: 'Opens', type: 'time' }, { key: 'closesAt', label: 'Closes', type: 'time' }]}
+        initial={{ name: vEdit.name, capacity: vEdit.capacity == null ? '' : String(vEdit.capacity), opensAt: vEdit.opensAt ?? '', closesAt: vEdit.closesAt ?? '' }}
+        onSave={async (changed, reason) => {
+          const body = Object.fromEntries(Object.entries(changed).filter(([, x]) => x !== ''));
+          await api('PATCH', `/settings/venues/${encodeURIComponent(vEdit.code)}`, { ...body, ...(body.capacity ? { capacity: Number(body.capacity) } : {}), reason }); v.reload();
+        }} />}
+      {vDel && <DeleteModal what="venue" name={`${vDel.code} · ${vDel.name}`} saferLabel="Rename instead" onSafer={() => setVEdit(vDel)} onClose={() => setVDel(null)}
+        onConfirm={async (reason) => { await api('POST', `/settings/venues/${encodeURIComponent(vDel.code)}/remove`, { reason }); v.reload(); }} />}
     </Card>
   );
 }
