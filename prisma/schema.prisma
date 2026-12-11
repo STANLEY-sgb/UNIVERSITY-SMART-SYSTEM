@@ -169,28 +169,28 @@ enum MealType {
 // ───────────────── Staff / student web accounts + RBAC ─────────────────
 
 model User {
-  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userType         UserType      @map("user_type")
-  email            String        @unique
-  displayName      String        @map("display_name")
-  passwordHash     String        @map("password_hash")
-  status           AccountStatus @default(ACTIVE)
-  failedLogins     Int           @default(0) @map("failed_logins")
-  lockedUntil      DateTime?     @map("locked_until") @db.Timestamptz(6)
-  lastLoginAt      DateTime?     @map("last_login_at") @db.Timestamptz(6)
-  mfaEnabled       Boolean       @default(false) @map("mfa_enabled")
-  mfaSecretEnc     String?       @map("mfa_secret_enc")
-  mfaRecoveryHashes String[]     @default([]) @map("mfa_recovery_hashes")
-  mustChangePassword Boolean     @default(false) @map("must_change_password")
-  studentId        String?       @unique @map("student_id") @db.Uuid
-  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userType           UserType      @map("user_type")
+  email              String        @unique
+  displayName        String        @map("display_name")
+  passwordHash       String        @map("password_hash")
+  status             AccountStatus @default(ACTIVE)
+  failedLogins       Int           @default(0) @map("failed_logins")
+  lockedUntil        DateTime?     @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt        DateTime?     @map("last_login_at") @db.Timestamptz(6)
+  mfaEnabled         Boolean       @default(false) @map("mfa_enabled")
+  mfaSecretEnc       String?       @map("mfa_secret_enc")
+  mfaRecoveryHashes  String[]      @default([]) @map("mfa_recovery_hashes")
+  mustChangePassword Boolean       @default(false) @map("must_change_password")
+  studentId          String?       @unique @map("student_id") @db.Uuid
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  student        Student?             @relation(fields: [studentId], references: [id])
-  roles          UserRole[]
-  sessions       Session[]
-  resetTokens    PasswordResetToken[]
-  notifications  Notification[]
+  student       Student?             @relation(fields: [studentId], references: [id])
+  roles         UserRole[]
+  sessions      Session[]
+  resetTokens   PasswordResetToken[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -246,17 +246,17 @@ model RolePermission {
 // Refresh-token sessions. Only a SHA-256 of the token is stored. Rotation links
 // a session to the one it replaced (reuse of a rotated token revokes the family).
 model Session {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  familyId    String    @map("family_id") @db.Uuid
-  tokenHash   String    @unique @map("token_hash")
-  userAgent   String?   @map("user_agent")
-  ip          String?
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
-  rotatedAt   DateTime? @map("rotated_at") @db.Timestamptz(6)
-  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
-  revokeReason String?  @map("revoke_reason")
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  userAgent    String?   @map("user_agent")
+  ip           String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  rotatedAt    DateTime? @map("rotated_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokeReason String?   @map("revoke_reason")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -282,10 +282,10 @@ model PasswordResetToken {
 // ───────────────────────── Academic structure ─────────────────────────
 
 model Department {
-  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code     String @unique
-  name     String
-  faculty  String
+  id      String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code    String @unique
+  name    String
+  faculty String
 
   programmes  Programme[]
   courseUnits CourseUnit[]
@@ -294,11 +294,11 @@ model Department {
 }
 
 model Programme {
-  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code         String @unique
-  name         String
-  departmentId String @map("department_id") @db.Uuid
-  durationYears Int   @default(3) @map("duration_years")
+  id            String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code          String @unique
+  name          String
+  departmentId  String @map("department_id") @db.Uuid
+  durationYears Int    @default(3) @map("duration_years")
 
   department Department @relation(fields: [departmentId], references: [id])
   students   Student[]
@@ -319,17 +319,17 @@ model AcademicSession {
 }
 
 model Semester {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sessionId  String   @map("session_id") @db.Uuid
-  number     Int
-  startsOn   DateTime @map("starts_on") @db.Date
-  endsOn     DateTime @map("ends_on") @db.Date
-  isCurrent  Boolean  @default(false) @map("is_current")
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  number    Int
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  isCurrent Boolean  @default(false) @map("is_current")
 
-  session       AcademicSession @relation(fields: [sessionId], references: [id])
-  enrolments    Enrolment[]
-  examSessions  ExamSession[]
-  statuses      StudentStatus[]
+  session      AcademicSession @relation(fields: [sessionId], references: [id])
+  enrolments   Enrolment[]
+  examSessions ExamSession[]
+  statuses     StudentStatus[]
 
   @@unique([sessionId, number])
   @@map("semesters")
@@ -351,26 +351,27 @@ model Student {
   updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt     DateTime?            @map("deleted_at") @db.Timestamptz(6)
 
-  programme       Programme            @relation(fields: [programmeId], references: [id])
-  user            User?
-  statuses        StudentStatus[]
-  cards           Card[]
-  enrolments      Enrolment[]
-  accessLogs      AccessLog[]
-  examAttendance  ExamAttendance[]
-  lectureAttendance LectureAttendance[]
-  libraryLoans    LibraryLoan[]
-  hostelAllocations HostelAllocation[]
-  mealUsage       MealUsage[]
-  memberships     ServiceMembership[]
-  clearances      GraduationClearance[]
-  presence        PresenceState[]
-  notifications   Notification[]
+  programme            Programme             @relation(fields: [programmeId], references: [id])
+  user                 User?
+  statuses             StudentStatus[]
+  cards                Card[]
+  enrolments           Enrolment[]
+  accessLogs           AccessLog[]
+  examAttendance       ExamAttendance[]
+  lectureAttendance    LectureAttendance[]
+  libraryLoans         LibraryLoan[]
+  hostelAllocations    HostelAllocation[]
+  mealUsage            MealUsage[]
+  memberships          ServiceMembership[]
+  clearances           GraduationClearance[]
+  presence             PresenceState[]
+  notifications        Notification[]
+  tasks                WorkTask[]
   biometricEnrollments BiometricEnrollment[]
   biometricAttempts    BiometricAttempt[]
   biometricExemption   BiometricExemption?
-  alerts          SecurityAlert[]
-  overrides       AccessOverride[]
+  alerts               SecurityAlert[]
+  overrides            AccessOverride[]
 
   @@index([programmeId])
   @@index([fullName])
@@ -380,19 +381,19 @@ model Student {
 // Eligibility facts per student per semester (rules-engine inputs).
 // Policy thresholds are NOT stored here; they live in rules / settings.
 model StudentStatus {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId         String   @map("student_id") @db.Uuid
-  semesterId        String   @map("semester_id") @db.Uuid
-  semesterRegistered Boolean  @default(false) @map("semester_registered")
-  feesPaidPercent   Decimal  @default(0) @map("fees_paid_percent") @db.Decimal(5, 2)
-  examCleared       Boolean  @default(false) @map("exam_cleared")
-  libraryOverdueItems Int    @default(0) @map("library_overdue_items")
-  libraryFinesUgx   Int      @default(0) @map("library_fines_ugx")
-  hostelFeesPaid    Boolean  @default(false) @map("hostel_fees_paid")
-  mealPlanActive    Boolean  @default(false) @map("meal_plan_active")
-  factsVersion      Int      @default(1) @map("facts_version")
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  updatedBy         String?  @map("updated_by") @db.Uuid
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId           String   @map("student_id") @db.Uuid
+  semesterId          String   @map("semester_id") @db.Uuid
+  semesterRegistered  Boolean  @default(false) @map("semester_registered")
+  feesPaidPercent     Decimal  @default(0) @map("fees_paid_percent") @db.Decimal(5, 2)
+  examCleared         Boolean  @default(false) @map("exam_cleared")
+  libraryOverdueItems Int      @default(0) @map("library_overdue_items")
+  libraryFinesUgx     Int      @default(0) @map("library_fines_ugx")
+  hostelFeesPaid      Boolean  @default(false) @map("hostel_fees_paid")
+  mealPlanActive      Boolean  @default(false) @map("meal_plan_active")
+  factsVersion        Int      @default(1) @map("facts_version")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy           String?  @map("updated_by") @db.Uuid
 
   student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   semester Semester @relation(fields: [semesterId], references: [id])
@@ -408,10 +409,10 @@ model CourseUnit {
   departmentId String @map("department_id") @db.Uuid
   creditUnits  Int    @default(3) @map("credit_units")
 
-  department  Department        @relation(fields: [departmentId], references: [id])
-  enrolments  Enrolment[]
+  department   Department        @relation(fields: [departmentId], references: [id])
+  enrolments   Enrolment[]
   examSessions ExamSession[]
-  lectures    LectureSchedule[]
+  lectures     LectureSchedule[]
 
   @@map("course_units")
 }
@@ -433,13 +434,13 @@ model Enrolment {
 }
 
 model Venue {
-  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code      String  @unique
-  name      String
-  kind      String // GATE | LIBRARY | EXAM_HALL | LECTURE_ROOM | HOSTEL | CAFETERIA | LAB | HEALTH | OTHER
-  capacity  Int?
-  opensAt   String? @map("opens_at") // HH:MM local, optional
-  closesAt  String? @map("closes_at")
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code     String  @unique
+  name     String
+  kind     String // GATE | LIBRARY | EXAM_HALL | LECTURE_ROOM | HOSTEL | CAFETERIA | LAB | HEALTH | OTHER
+  capacity Int?
+  opensAt  String? @map("opens_at") // HH:MM local, optional
+  closesAt String? @map("closes_at")
 
   readers      Reader[]
   examSessions ExamSession[]
@@ -451,18 +452,18 @@ model Venue {
 }
 
 model ExamSession {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  courseUnitId String   @map("course_unit_id") @db.Uuid
-  semesterId   String   @map("semester_id") @db.Uuid
-  venueId      String   @map("venue_id") @db.Uuid
-  startsAt     DateTime @map("starts_at") @db.Timestamptz(6)
-  endsAt       DateTime @map("ends_at") @db.Timestamptz(6)
-  entryOpensAt DateTime @map("entry_opens_at") @db.Timestamptz(6)
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseUnitId  String   @map("course_unit_id") @db.Uuid
+  semesterId    String   @map("semester_id") @db.Uuid
+  venueId       String   @map("venue_id") @db.Uuid
+  startsAt      DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime @map("ends_at") @db.Timestamptz(6)
+  entryOpensAt  DateTime @map("entry_opens_at") @db.Timestamptz(6)
   entryClosesAt DateTime @map("entry_closes_at") @db.Timestamptz(6)
 
-  courseUnit CourseUnit @relation(fields: [courseUnitId], references: [id])
-  semester   Semester   @relation(fields: [semesterId], references: [id])
-  venue      Venue      @relation(fields: [venueId], references: [id])
+  courseUnit CourseUnit       @relation(fields: [courseUnitId], references: [id])
+  semester   Semester         @relation(fields: [semesterId], references: [id])
+  venue      Venue            @relation(fields: [venueId], references: [id])
   attendance ExamAttendance[]
   seats      ExamSeat[]
 
@@ -471,10 +472,10 @@ model ExamSession {
 }
 
 model ExamSeat {
-  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  examSessionId String  @map("exam_session_id") @db.Uuid
-  studentId     String  @map("student_id") @db.Uuid
-  seatLabel     String  @map("seat_label")
+  id            String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examSessionId String @map("exam_session_id") @db.Uuid
+  studentId     String @map("student_id") @db.Uuid
+  seatLabel     String @map("seat_label")
 
   examSession ExamSession @relation(fields: [examSessionId], references: [id], onDelete: Cascade)
 
@@ -484,15 +485,15 @@ model ExamSeat {
 }
 
 model LectureSchedule {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  courseUnitId String   @map("course_unit_id") @db.Uuid
-  venueId      String   @map("venue_id") @db.Uuid
-  dayOfWeek    Int      @map("day_of_week") // 0=Sun..6=Sat
-  startsAt     String   @map("starts_at") // HH:MM
-  endsAt       String   @map("ends_at")
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseUnitId String @map("course_unit_id") @db.Uuid
+  venueId      String @map("venue_id") @db.Uuid
+  dayOfWeek    Int    @map("day_of_week") // 0=Sun..6=Sat
+  startsAt     String @map("starts_at") // HH:MM
+  endsAt       String @map("ends_at")
 
-  courseUnit CourseUnit @relation(fields: [courseUnitId], references: [id])
-  venue      Venue      @relation(fields: [venueId], references: [id])
+  courseUnit CourseUnit          @relation(fields: [courseUnitId], references: [id])
+  venue      Venue               @relation(fields: [venueId], references: [id])
   attendance LectureAttendance[]
 
   @@map("lecture_schedules")
@@ -501,24 +502,24 @@ model LectureSchedule {
 // ───────────────────────── Smart cards ─────────────────────────
 
 model Card {
-  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  cardNumber     String     @unique @map("card_number")
-  uidHex         String     @unique @map("uid_hex") // random 7-byte UID, 14 hex chars
-  aidHex         String     @default("4B4955") @map("aid_hex")
-  studentId      String     @map("student_id") @db.Uuid
-  status         CardStatus @default(PENDING)
-  issuedAt       DateTime?  @map("issued_at") @db.Timestamptz(6)
-  expiresAt      DateTime   @map("expires_at") @db.Timestamptz(6)
-  txCounter      BigInt     @default(0) @map("tx_counter")
-  regNoHash      String     @map("reg_no_hash")
-  photoHash      String?    @map("photo_hash")
-  issuedBy       String?    @map("issued_by") @db.Uuid
-  replacesCardId String?    @unique @map("replaces_card_id") @db.Uuid
-  activationHash String?    @unique @map("activation_hash")          // SHA-256 of the one-time wallet activation code
-  activationExpiresAt DateTime? @map("activation_expires_at") @db.Timestamptz(6)
-  activatedAt    DateTime?  @map("activated_at") @db.Timestamptz(6)
-  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cardNumber          String     @unique @map("card_number")
+  uidHex              String     @unique @map("uid_hex") // random 7-byte UID, 14 hex chars
+  aidHex              String     @default("4B4955") @map("aid_hex")
+  studentId           String     @map("student_id") @db.Uuid
+  status              CardStatus @default(PENDING)
+  issuedAt            DateTime?  @map("issued_at") @db.Timestamptz(6)
+  expiresAt           DateTime   @map("expires_at") @db.Timestamptz(6)
+  txCounter           BigInt     @default(0) @map("tx_counter")
+  regNoHash           String     @map("reg_no_hash")
+  photoHash           String?    @map("photo_hash")
+  issuedBy            String?    @map("issued_by") @db.Uuid
+  replacesCardId      String?    @unique @map("replaces_card_id") @db.Uuid
+  activationHash      String?    @unique @map("activation_hash") // SHA-256 of the one-time wallet activation code
+  activationExpiresAt DateTime?  @map("activation_expires_at") @db.Timestamptz(6)
+  activatedAt         DateTime?  @map("activated_at") @db.Timestamptz(6)
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   student     Student          @relation(fields: [studentId], references: [id])
   replaces    Card?            @relation("CardReplacement", fields: [replacesCardId], references: [id])
@@ -535,15 +536,15 @@ model Card {
 
 // Secret material is stored encrypted (AES-256-GCM envelope; key from KMS/env).
 model CardCredential {
-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  cardId          String           @map("card_id") @db.Uuid
-  kind            CredentialKind
-  status          CredentialStatus @default(ACTIVE)
-  publicKeyHex    String?          @map("public_key_hex") // Ed25519 public key
-  secretEnc       String?          @map("secret_enc")    // encrypted diversified AES key (server-side sim only)
-  keyVersion      Int              @default(1) @map("key_version")
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  revokedAt       DateTime?        @map("revoked_at") @db.Timestamptz(6)
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cardId       String           @map("card_id") @db.Uuid
+  kind         CredentialKind
+  status       CredentialStatus @default(ACTIVE)
+  publicKeyHex String?          @map("public_key_hex") // Ed25519 public key
+  secretEnc    String?          @map("secret_enc") // encrypted diversified AES key (server-side sim only)
+  keyVersion   Int              @default(1) @map("key_version")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt    DateTime?        @map("revoked_at") @db.Timestamptz(6)
 
   card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
 
@@ -598,7 +599,7 @@ model TapSession {
 // Replay protection for QR tokens and signed reader requests.
 model CredentialNonce {
   nonce     String   @id
-  scope     String   // QR | READER_REQUEST | FACE_CAPTURE
+  scope     String // QR | READER_REQUEST | FACE_CAPTURE
   seenAt    DateTime @default(now()) @map("seen_at") @db.Timestamptz(6)
   expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
 
@@ -609,13 +610,13 @@ model CredentialNonce {
 // ───────────────────── Biometrics (Phase 6; schema only now) ─────────────────────
 
 model BiometricModelVersion {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name        String
-  version     String
-  isMock      Boolean  @default(true) @map("is_mock")
-  evaluation  Json?    // documented accuracy/demographic evidence, FMR/FNMR
-  approvedAt  DateTime? @map("approved_at") @db.Timestamptz(6)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  version    String
+  isMock     Boolean   @default(true) @map("is_mock")
+  evaluation Json? // documented accuracy/demographic evidence, FMR/FNMR
+  approvedAt DateTime? @map("approved_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   templates BiometricTemplate[]
 
@@ -624,16 +625,16 @@ model BiometricModelVersion {
 }
 
 model BiometricEnrollment {
-  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId     String          @map("student_id") @db.Uuid
-  status        BiometricStatus @default(PENDING)
-  enrolledBy    String?         @map("enrolled_by") @db.Uuid
-  enrolledAt    DateTime?       @map("enrolled_at") @db.Timestamptz(6)
-  lastVerifiedAt DateTime?      @map("last_verified_at") @db.Timestamptz(6)
-  revokedAt     DateTime?       @map("revoked_at") @db.Timestamptz(6)
-  qualityMeta   Json?           @map("quality_meta")
-  auditRef      String?         @map("audit_ref")
-  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId      String          @map("student_id") @db.Uuid
+  status         BiometricStatus @default(PENDING)
+  enrolledBy     String?         @map("enrolled_by") @db.Uuid
+  enrolledAt     DateTime?       @map("enrolled_at") @db.Timestamptz(6)
+  lastVerifiedAt DateTime?       @map("last_verified_at") @db.Timestamptz(6)
+  revokedAt      DateTime?       @map("revoked_at") @db.Timestamptz(6)
+  qualityMeta    Json?           @map("quality_meta")
+  auditRef       String?         @map("audit_ref")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
 
   student     Student               @relation(fields: [studentId], references: [id])
   templates   BiometricTemplate[]
@@ -646,15 +647,15 @@ model BiometricEnrollment {
 
 // Stored apart from student profile data. Only an encrypted reference/blob; never exposed via APIs.
 model BiometricTemplate {
-  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  enrollmentId       String   @map("enrollment_id") @db.Uuid
-  modelVersionId     String   @map("model_version_id") @db.Uuid
-  encryptedTemplateRef String @map("encrypted_template_ref")
-  templateVersion    Int      @default(1) @map("template_version")
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enrollmentId         String    @map("enrollment_id") @db.Uuid
+  modelVersionId       String    @map("model_version_id") @db.Uuid
+  encryptedTemplateRef String    @map("encrypted_template_ref")
+  templateVersion      Int       @default(1) @map("template_version")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  enrollment   BiometricEnrollment  @relation(fields: [enrollmentId], references: [id])
+  enrollment   BiometricEnrollment   @relation(fields: [enrollmentId], references: [id])
   modelVersion BiometricModelVersion @relation(fields: [modelVersionId], references: [id])
 
   @@map("biometric_templates")
@@ -676,14 +677,14 @@ model BiometricConsent {
 }
 
 model BiometricAttempt {
-  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  readerId    String?          @map("reader_id") @db.Uuid
-  studentId   String?          @map("student_id") @db.Uuid // only set on MATCH
-  mode        String           // ONE_TO_ONE | ONE_TO_MANY
-  outcome     BiometricOutcome
-  livenessOk  Boolean?         @map("liveness_ok")
-  latencyMs   Int?             @map("latency_ms")
-  at          DateTime         @default(now()) @db.Timestamptz(6)
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  readerId   String?          @map("reader_id") @db.Uuid
+  studentId  String?          @map("student_id") @db.Uuid // only set on MATCH
+  mode       String // ONE_TO_ONE | ONE_TO_MANY
+  outcome    BiometricOutcome
+  livenessOk Boolean?         @map("liveness_ok")
+  latencyMs  Int?             @map("latency_ms")
+  at         DateTime         @default(now()) @db.Timestamptz(6)
 
   student Student? @relation(fields: [studentId], references: [id])
 
@@ -692,11 +693,11 @@ model BiometricAttempt {
 }
 
 model BiometricPolicy {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  key         String   @unique // e.g. ONE_TO_MANY_ENABLED, MATCH_THRESHOLD, OFFLINE_FACE_ENABLED
-  value       Json
-  updatedBy   String?  @map("updated_by") @db.Uuid
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String   @unique // e.g. ONE_TO_MANY_ENABLED, MATCH_THRESHOLD, OFFLINE_FACE_ENABLED
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("biometric_policies")
 }
@@ -729,11 +730,11 @@ model BiometricRevocation {
 }
 
 model BiometricDeviceAuthorization {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  readerId  String   @unique @map("reader_id") @db.Uuid
-  approvedBy String? @map("approved_by") @db.Uuid
-  approvedAt DateTime @default(now()) @map("approved_at") @db.Timestamptz(6)
-  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  readerId   String    @unique @map("reader_id") @db.Uuid
+  approvedBy String?   @map("approved_by") @db.Uuid
+  approvedAt DateTime  @default(now()) @map("approved_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
 
   reader Reader @relation(fields: [readerId], references: [id])
 
@@ -743,32 +744,32 @@ model BiometricDeviceAuthorization {
 // ───────────────────── Services, rules, readers ─────────────────────
 
 model Service {
-  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code          String        @unique // GATE, LIBRARY_ENTRY, LIBRARY_BORROW, EXAM, LECTURE, HOSTEL, CAFETERIA, LAB, HEALTH, ...
-  name          String
-  description   String?
-  active        Boolean       @default(true)
-  offlinePolicy OfflinePolicy @default(DENY_ALL) @map("offline_policy")
-  requiresDirection Boolean   @default(false) @map("requires_direction")
-  sensitivity   String        @default("NORMAL") // HEALTH => minimal reader data
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code              String        @unique // GATE, LIBRARY_ENTRY, LIBRARY_BORROW, EXAM, LECTURE, HOSTEL, CAFETERIA, LAB, HEALTH, ...
+  name              String
+  description       String?
+  active            Boolean       @default(true)
+  offlinePolicy     OfflinePolicy @default(DENY_ALL) @map("offline_policy")
+  requiresDirection Boolean       @default(false) @map("requires_direction")
+  sensitivity       String        @default("NORMAL") // HEALTH => minimal reader data
 
-  rules     AccessRule[]
-  readers   Reader[]
-  accessLogs AccessLog[]
-  memberships ServiceMembership[]
+  rules        AccessRule[]
+  readers      Reader[]
+  accessLogs   AccessLog[]
+  memberships  ServiceMembership[]
   mealSittings MealSitting[]
 
   @@map("services")
 }
 
 model AccessRule {
-  id               String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  serviceId        String  @unique @map("service_id") @db.Uuid
+  id                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  serviceId          String  @unique @map("service_id") @db.Uuid
   publishedVersionId String? @unique @map("published_version_id") @db.Uuid
 
-  service  Service           @relation(fields: [serviceId], references: [id])
-  versions AccessRuleVersion[] @relation("RuleVersions")
-  published AccessRuleVersion? @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
+  service   Service             @relation(fields: [serviceId], references: [id])
+  versions  AccessRuleVersion[] @relation("RuleVersions")
+  published AccessRuleVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
 
   @@map("access_rules")
 }
@@ -778,7 +779,7 @@ model AccessRuleVersion {
   ruleId        String     @map("rule_id") @db.Uuid
   version       Int
   status        RuleStatus @default(DRAFT)
-  definition    Json       // validated against rules-engine schema; never executed as code
+  definition    Json // validated against rules-engine schema; never executed as code
   effectiveFrom DateTime?  @map("effective_from") @db.Timestamptz(6)
   createdBy     String?    @map("created_by") @db.Uuid
   publishedBy   String?    @map("published_by") @db.Uuid
@@ -786,9 +787,9 @@ model AccessRuleVersion {
   changeNote    String?    @map("change_note")
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  rule      AccessRule  @relation("RuleVersions", fields: [ruleId], references: [id])
+  rule         AccessRule  @relation("RuleVersions", fields: [ruleId], references: [id])
   publishedFor AccessRule? @relation("PublishedVersion")
-  accessLogs AccessLog[]
+  accessLogs   AccessLog[]
 
   @@unique([ruleId, version])
   @@map("access_rule_versions")
@@ -806,15 +807,15 @@ model Reader {
   lastHeartbeatAt DateTime?    @map("last_heartbeat_at") @db.Timestamptz(6)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  service     Service              @relation(fields: [serviceId], references: [id])
-  venue       Venue                @relation(fields: [venueId], references: [id])
-  credentials ReaderCredential[]
-  heartbeats  ReaderHeartbeat[]
+  service       Service                       @relation(fields: [serviceId], references: [id])
+  venue         Venue                         @relation(fields: [venueId], references: [id])
+  credentials   ReaderCredential[]
+  heartbeats    ReaderHeartbeat[]
   cacheVersions ReaderCacheVersion[]
-  logBatches  OfflineLogBatch[]
-  accessLogs  AccessLog[]
-  faceAuth    BiometricDeviceAuthorization?
-  alerts      SecurityAlert[]
+  logBatches    OfflineLogBatch[]
+  accessLogs    AccessLog[]
+  faceAuth      BiometricDeviceAuthorization?
+  alerts        SecurityAlert[]
 
   @@index([serviceId, venueId])
   @@map("readers")
@@ -822,12 +823,12 @@ model Reader {
 
 // HMAC secret is shown once at provisioning; stored encrypted. Rotation = new row, old one revoked.
 model ReaderCredential {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  readerId     String    @map("reader_id") @db.Uuid
-  keyId        String    @unique @map("key_id")
-  secretEnc    String    @map("secret_enc")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  readerId  String    @map("reader_id") @db.Uuid
+  keyId     String    @unique @map("key_id")
+  secretEnc String    @map("secret_enc")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
 
   reader Reader @relation(fields: [readerId], references: [id], onDelete: Cascade)
 
@@ -836,12 +837,12 @@ model ReaderCredential {
 }
 
 model ReaderHeartbeat {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  readerId  String   @map("reader_id") @db.Uuid
-  at        DateTime @default(now()) @db.Timestamptz(6)
-  online    Boolean  @default(true)
-  queuedLogs Int     @default(0) @map("queued_logs")
-  cacheVersion BigInt? @map("cache_version")
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  readerId     String   @map("reader_id") @db.Uuid
+  at           DateTime @default(now()) @db.Timestamptz(6)
+  online       Boolean  @default(true)
+  queuedLogs   Int      @default(0) @map("queued_logs")
+  cacheVersion BigInt?  @map("cache_version")
 
   reader Reader @relation(fields: [readerId], references: [id], onDelete: Cascade)
 
@@ -850,13 +851,13 @@ model ReaderHeartbeat {
 }
 
 model ReaderCacheVersion {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  readerId    String   @map("reader_id") @db.Uuid
-  version     BigInt
-  manifestSig String   @map("manifest_sig")
-  validUntil  DateTime @map("valid_until") @db.Timestamptz(6)
-  revocationVersion BigInt @map("revocation_version")
-  publishedAt DateTime @default(now()) @map("published_at") @db.Timestamptz(6)
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  readerId          String   @map("reader_id") @db.Uuid
+  version           BigInt
+  manifestSig       String   @map("manifest_sig")
+  validUntil        DateTime @map("valid_until") @db.Timestamptz(6)
+  revocationVersion BigInt   @map("revocation_version")
+  publishedAt       DateTime @default(now()) @map("published_at") @db.Timestamptz(6)
 
   reader Reader @relation(fields: [readerId], references: [id], onDelete: Cascade)
 
@@ -865,13 +866,13 @@ model ReaderCacheVersion {
 }
 
 model OfflineLogBatch {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  readerId       String   @map("reader_id") @db.Uuid
-  idempotencyKey String   @unique @map("idempotency_key")
-  entryCount     Int      @map("entry_count")
-  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  readerId       String    @map("reader_id") @db.Uuid
+  idempotencyKey String    @unique @map("idempotency_key")
+  entryCount     Int       @map("entry_count")
+  receivedAt     DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
   reconciledAt   DateTime? @map("reconciled_at") @db.Timestamptz(6)
-  conflicts      Int      @default(0)
+  conflicts      Int       @default(0)
 
   reader Reader @relation(fields: [readerId], references: [id])
 
@@ -881,25 +882,25 @@ model OfflineLogBatch {
 // ───────────────────── Access decisions & events ─────────────────────
 
 model AccessLog {
-  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  occurredAt      DateTime   @default(now()) @map("occurred_at") @db.Timestamptz(6)
-  readerId        String?    @map("reader_id") @db.Uuid
-  serviceId       String?    @map("service_id") @db.Uuid
-  venueId         String?    @map("venue_id") @db.Uuid
-  studentId       String?    @map("student_id") @db.Uuid
-  cardId          String?    @map("card_id") @db.Uuid
-  authMethod      AuthMethod @map("auth_method")
-  direction       Direction  @default(NONE)
-  decision        Decision
-  reasonCode      String     @map("reason_code")
-  message         String
-  ruleVersionId   String?    @map("rule_version_id") @db.Uuid
-  processingMs    Int?       @map("processing_ms")
-  requestNonce    String?    @map("request_nonce")
-  idempotencyKey  String?    @unique @map("idempotency_key")
-  offline         Boolean    @default(false)
-  overrideId      String?    @map("override_id") @db.Uuid
-  context         Json?
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  occurredAt     DateTime   @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  readerId       String?    @map("reader_id") @db.Uuid
+  serviceId      String?    @map("service_id") @db.Uuid
+  venueId        String?    @map("venue_id") @db.Uuid
+  studentId      String?    @map("student_id") @db.Uuid
+  cardId         String?    @map("card_id") @db.Uuid
+  authMethod     AuthMethod @map("auth_method")
+  direction      Direction  @default(NONE)
+  decision       Decision
+  reasonCode     String     @map("reason_code")
+  message        String
+  ruleVersionId  String?    @map("rule_version_id") @db.Uuid
+  processingMs   Int?       @map("processing_ms")
+  requestNonce   String?    @map("request_nonce")
+  idempotencyKey String?    @unique @map("idempotency_key")
+  offline        Boolean    @default(false)
+  overrideId     String?    @map("override_id") @db.Uuid
+  context        Json?
 
   reader      Reader?            @relation(fields: [readerId], references: [id])
   service     Service?           @relation(fields: [serviceId], references: [id])
@@ -916,14 +917,14 @@ model AccessLog {
 }
 
 model AccessOverride {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId  String   @map("student_id") @db.Uuid
-  serviceId  String   @map("service_id") @db.Uuid
-  readerId   String?  @map("reader_id") @db.Uuid
-  actorId    String   @map("actor_id") @db.Uuid
-  reason     String
-  originalReasonCode String? @map("original_reason_code")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId          String   @map("student_id") @db.Uuid
+  serviceId          String   @map("service_id") @db.Uuid
+  readerId           String?  @map("reader_id") @db.Uuid
+  actorId            String   @map("actor_id") @db.Uuid
+  reason             String
+  originalReasonCode String?  @map("original_reason_code")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   student Student @relation(fields: [studentId], references: [id])
 
@@ -932,16 +933,16 @@ model AccessOverride {
 }
 
 model SecurityAlert {
-  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  kind       String        // LOST_CARD_PRESENTED, REPLAY, BAD_SIGNATURE, REVOKED_READER, ...
-  severity   AlertSeverity
-  readerId   String?       @map("reader_id") @db.Uuid
-  studentId  String?       @map("student_id") @db.Uuid
-  cardId     String?       @map("card_id") @db.Uuid
-  detail     Json?
-  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  ackedAt    DateTime?     @map("acked_at") @db.Timestamptz(6)
-  ackedBy    String?       @map("acked_by") @db.Uuid
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind      String // LOST_CARD_PRESENTED, REPLAY, BAD_SIGNATURE, REVOKED_READER, ...
+  severity  AlertSeverity
+  readerId  String?       @map("reader_id") @db.Uuid
+  studentId String?       @map("student_id") @db.Uuid
+  cardId    String?       @map("card_id") @db.Uuid
+  detail    Json?
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  ackedAt   DateTime?     @map("acked_at") @db.Timestamptz(6)
+  ackedBy   String?       @map("acked_by") @db.Uuid
 
   reader  Reader?  @relation(fields: [readerId], references: [id])
   student Student? @relation(fields: [studentId], references: [id])
@@ -952,10 +953,10 @@ model SecurityAlert {
 
 // Anti-passback: last gate direction per student per zone (service).
 model PresenceState {
-  studentId  String    @map("student_id") @db.Uuid
-  zone       String
-  direction  Direction
-  at         DateTime  @default(now()) @db.Timestamptz(6)
+  studentId String    @map("student_id") @db.Uuid
+  zone      String
+  direction Direction
+  at        DateTime  @default(now()) @db.Timestamptz(6)
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
@@ -981,11 +982,11 @@ model ExamAttendance {
 }
 
 model LectureAttendance {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  scheduleId  String   @map("schedule_id") @db.Uuid
-  studentId   String   @map("student_id") @db.Uuid
-  heldOn      DateTime @map("held_on") @db.Date
-  markedAt    DateTime @default(now()) @map("marked_at") @db.Timestamptz(6)
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scheduleId String   @map("schedule_id") @db.Uuid
+  studentId  String   @map("student_id") @db.Uuid
+  heldOn     DateTime @map("held_on") @db.Date
+  markedAt   DateTime @default(now()) @map("marked_at") @db.Timestamptz(6)
 
   schedule LectureSchedule @relation(fields: [scheduleId], references: [id])
   student  Student         @relation(fields: [studentId], references: [id])
@@ -1024,12 +1025,12 @@ model Hostel {
 }
 
 model HostelAllocation {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId  String    @map("student_id") @db.Uuid
-  hostelId   String    @map("hostel_id") @db.Uuid
-  roomNo     String?   @map("room_no")
-  semesterId String?   @map("semester_id") @db.Uuid
-  active     Boolean   @default(true)
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId   String   @map("student_id") @db.Uuid
+  hostelId    String   @map("hostel_id") @db.Uuid
+  roomNo      String?  @map("room_no")
+  semesterId  String?  @map("semester_id") @db.Uuid
+  active      Boolean  @default(true)
   allocatedAt DateTime @default(now()) @map("allocated_at") @db.Timestamptz(6)
 
   student Student @relation(fields: [studentId], references: [id])
@@ -1054,12 +1055,12 @@ model MealSitting {
 }
 
 model MealUsage {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId  String   @map("student_id") @db.Uuid
-  sittingId  String   @map("sitting_id") @db.Uuid
-  servedOn   DateTime @map("served_on") @db.Date
-  at         DateTime @default(now()) @db.Timestamptz(6)
-  accessLogId String? @map("access_log_id") @db.Uuid
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId   String   @map("student_id") @db.Uuid
+  sittingId   String   @map("sitting_id") @db.Uuid
+  servedOn    DateTime @map("served_on") @db.Date
+  at          DateTime @default(now()) @db.Timestamptz(6)
+  accessLogId String?  @map("access_log_id") @db.Uuid
 
   student Student     @relation(fields: [studentId], references: [id])
   sitting MealSitting @relation(fields: [sittingId], references: [id])
@@ -1072,7 +1073,7 @@ model ServiceMembership {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   studentId  String    @map("student_id") @db.Uuid
   serviceId  String    @map("service_id") @db.Uuid
-  kind       String    // MEMBERSHIP | TICKET | SUBSCRIPTION
+  kind       String // MEMBERSHIP | TICKET | SUBSCRIPTION
   validFrom  DateTime  @map("valid_from") @db.Timestamptz(6)
   validUntil DateTime? @map("valid_until") @db.Timestamptz(6)
   usesLeft   Int?      @map("uses_left")
@@ -1087,7 +1088,7 @@ model ServiceMembership {
 model GraduationClearance {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   studentId  String    @map("student_id") @db.Uuid
-  department String    // FINANCE | LIBRARY | HOSTEL | REGISTRY | SPORTS ...
+  department String // FINANCE | LIBRARY | HOSTEL | REGISTRY | SPORTS ...
   cleared    Boolean   @default(false)
   clearedAt  DateTime? @map("cleared_at") @db.Timestamptz(6)
   note       String?
@@ -1101,19 +1102,19 @@ model GraduationClearance {
 // ───────────────────── Integrations, notifications, audit ─────────────────────
 
 model SyncJob {
-  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  kind         SyncKind
-  status       SyncStatus @default(PENDING)
-  source       String     // CSV_UPLOAD | MOCK_API | WEBHOOK | SYSTEM
-  fileSha256   String?    @map("file_sha256")
-  idempotencyKey String?  @unique @map("idempotency_key")
-  rowsTotal    Int        @default(0) @map("rows_total")
-  rowsOk       Int        @default(0) @map("rows_ok")
-  rowsFailed   Int        @default(0) @map("rows_failed")
-  errorReport  Json?      @map("error_report")
-  startedBy    String?    @map("started_by") @db.Uuid
-  startedAt    DateTime   @default(now()) @map("started_at") @db.Timestamptz(6)
-  finishedAt   DateTime?  @map("finished_at") @db.Timestamptz(6)
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind           SyncKind
+  status         SyncStatus @default(PENDING)
+  source         String // CSV_UPLOAD | MOCK_API | WEBHOOK | SYSTEM
+  fileSha256     String?    @map("file_sha256")
+  idempotencyKey String?    @unique @map("idempotency_key")
+  rowsTotal      Int        @default(0) @map("rows_total")
+  rowsOk         Int        @default(0) @map("rows_ok")
+  rowsFailed     Int        @default(0) @map("rows_failed")
+  errorReport    Json?      @map("error_report")
+  startedBy      String?    @map("started_by") @db.Uuid
+  startedAt      DateTime   @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime?  @map("finished_at") @db.Timestamptz(6)
 
   @@index([kind, startedAt])
   @@map("sync_jobs")
@@ -1182,4 +1183,27 @@ model IdempotencyKey {
   @@id([userId, key])
   @@index([createdAt])
   @@map("idempotency_keys")
+}
+
+/// Staff work raised by automation (e.g. "hand over this card", "confirm registration"). Visible to every staff member
+/// holding `permission`; it disappears for all of them once the action is done (resolvedAt set).
+model WorkTask {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind       String
+  permission String
+  studentId  String?   @map("student_id") @db.Uuid
+  cardId     String?   @map("card_id") @db.Uuid
+  title      String
+  body       String
+  /// kind:student while open, so the same task is never raised twice; cleared on resolution
+  openKey    String?   @unique @map("open_key")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+  resolvedBy String?   @map("resolved_by") @db.Uuid
+  resolution String?
+
+  student Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([permission, resolvedAt, createdAt])
+  @@map("work_tasks")
 }

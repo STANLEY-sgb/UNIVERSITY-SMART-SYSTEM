@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './components';
 
-export interface Column<T> { key: string; header: string; render?: (row: T) => ReactNode; className?: string }
+export interface Column<T> { key: string; header: ReactNode; render?: (row: T) => ReactNode; className?: string }
 
 /** Table that becomes stacked cards below 640 px (each cell carries its header as data-label). */
 export function DataTable<T extends { id?: string }>({ columns, rows, empty, testId, rowKey, onRowClick }: {
@@ -21,7 +21,7 @@ export function DataTable<T extends { id?: string }>({ columns, rows, empty, tes
               onClick={onRowClick ? () => onRowClick(r) : undefined}
               onKeyDown={onRowClick ? (e) => { if (e.key === 'Enter') onRowClick(r); } : undefined}
               tabIndex={onRowClick ? 0 : undefined}>
-              {columns.map((c) => <td key={c.key} data-label={c.header} className={cls(c)}><div className="cell">{c.render ? c.render(r) : String((r as Record<string, unknown>)[c.key] ?? '—')}</div></td>)}
+              {columns.map((c) => <td key={c.key} data-label={typeof c.header === 'string' ? c.header : undefined} className={cls(c)}><div className="cell">{c.render ? c.render(r) : String((r as Record<string, unknown>)[c.key] ?? '—')}</div></td>)}
             </tr>
           ))}
         </tbody>

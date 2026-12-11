@@ -1,4 +1,4 @@
-import { CloudOff, RefreshCw, TriangleAlert, X } from 'lucide-react';
+import { CloudOff, RefreshCw, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 /**
@@ -93,6 +93,43 @@ export const SYNCED_EVENT = 'kiu:synced';
 const time = (ms: number) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Connection banner: offline notice, how old the shown data is, changes waiting, and refused changes. */
+/** The bundle this page is running: Vite fingerprints it, so a new deploy has a different file name. */
+const runningBundle = () => (document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? '');
+
+/**
+ * Updates go live without stopping the system: a new deploy replaces the old one atomically while requests keep being
+ * served. A page that was already open keeps the old code, so this checks every few minutes (and when the tab comes
+ * back into view) whether a newer version is published and offers a one-click reload. Nothing is lost: saved and
+ * queued changes live on the device.
+ */
+export function UpdateNotice({ everyMs = 5 * 60_000 }: { everyMs?: number }) {
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    const mine = runningBundle();
+    if (!mine || !/-[\w-]{6,}\.js$/.test(mine)) return; // development server: nothing to compare
+    let alive = true;
+    const check = async () => {
+      if (document.hidden || !navigator.onLine) return;
+      try {
+        const html = await (await fetch(location.pathname.replace(/[^/]*$/, ''), { cache: 'no-store', headers: { accept: 'text/html' } })).text();
+        const live = /<script[^>]+type="module"[^>]+src="([^"]+)"/.exec(html)?.[1];
+        if (alive && live && live !== mine) setFresh(true);
+      } catch { /* offline or server busy: try again later */ }
+    };
+    const id = window.setInterval(() => void check(), everyMs);
+    const vis = () => { if (!document.hidden) void check(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { alive = false; clearInterval(id); document.removeEventListener('visibilitychange', vis); };
+  }, [everyMs]);
+  if (!fresh) return null;
+  return (
+    <div className="kiu-offline" role="status" aria-live="polite" data-testid="update-notice">
+      <p><Sparkles size={18} aria-hidden /> <span><strong>A new version of KIU is available.</strong> Reload to get the latest features and fixes.</span>
+        <button type="button" className="kiu-btn" onClick={() => location.reload()}>Reload now</button></p>
+    </div>
+  );
+}
+
 export function OfflineBar({ onSync, onDismiss, offlineNote }: { onSync: () => void; onDismiss: (id: string) => void; offlineNote?: string }) {
   const s = useNet();
   const [, tick] = useState(0);

@@ -97,10 +97,14 @@ Pages (each role sees only some):
 Overview: live counters, traffic by hour, top denial reasons, recent decisions.
 Academic structure: departments, programmes, course units, rosters; enrol a student by registration number; remove an enrolment (reason).
 Students: search, Register student, open a student: enrolled courses, hostel, eligibility facts, cards, recent access; Issue card; Mark registered / Withdraw registration; Suspend / Reactivate.
-Cards: issue by registration number; Block / Unblock; Report lost; Replace (new card number + code); New phone (re-bind to a new device).
+Cards: issue by registration number; Issue in bulk… (paste registration numbers, or everyone without a card matching a registration-number filter such as 2026-BCS, optionally only students Finance has cleared; works through any number in groups with a progress bar; the one-time activation codes are offered as a CSV download); Block / Unblock; Report lost; Replace (new card number + code); New phone (re-bind to a new device); Hand over code (a card issued automatically is PENDING until the card office creates its activation code and gives it to the student in person).
 Readers: Provision reader (service + venue; Reader ID, Key ID and Secret shown ONCE), online status, Rotate key, Disable / Enable, Revoke.
 Rules: one rule per service; edit, save draft, Run test against a registration number, Publish, Roll back.
 Finance: per student fees paid %, cleared for examinations, hostel fees paid, meal plan active (reason required; student notified of exam clearance changes).
+Batch finance update: tick students in the list (a header box ticks the whole page; show 15/30/50/100 rows per page), or paste registration numbers, or choose everyone matching the current search and filter (any number, even thousands; processed in groups with a progress bar and a Stop button). Pick one change (Fees fully paid 100%, Clear for examinations, Withdraw clearance, Hostel fees paid, Meal plan active) and a reason; every student is audited individually. Unknown registration numbers are listed as skipped.
+Automation after Finance: when fees recorded reach the policy minimum (exam_min_fees_percent) the student is cleared for examinations automatically (setting "auto exam clearance"); a newly cleared student with no card gets one issued automatically (setting "auto issue cards") and the card office gets a "Card ready" task to hand over the code; if automatic issuance is off a "Issue a card" task is raised instead. If the student is not yet registered this semester, the Registry gets a "Confirm registration" task. Explicitly unticking "Cleared for examinations" always wins over the automation. Students are notified in their wallet. Both automation switches are in Settings > Access policy values > Automation (Super Administrator / ICT).
+Tasks bell (top bar, staff): work raised for your office only (card office: card hand-overs and cards to issue; Registry: registrations to confirm). A task disappears for everyone as soon as the action is done anywhere (code handed over, card activated, card issued, registration confirmed) or when someone in that office presses the tick (Mark done). Each task has a button that opens the right page for that student.
+Updates: the system is updated while it runs; a new version replaces the old one without downtime. Pages already open show "A new version of KIU is available. Reload now"; saved and queued work is kept.
 Library: record a loan, Mark returned, overdue items; fines come from Library imports.
 Hostels: hostels, allocate a room, entry window, End allocation.
 Meal sittings: breakfast/lunch/supper times; one meal per sitting.
@@ -109,7 +113,7 @@ Face verification (prototype): notice, enrol, pending list, exemptions, enforcem
 Overrides: after a rule-based refusal a trusted officer may admit a student with a written reason. Lost cards, suspended accounts and missing face enrolment can never be overridden.
 Examinations: schedule a paper, allocate seats, attendance, cancel with a reason.
 Settings: academic calendar (current semester), venues, policy values.
-Data imports: bulk CSV/Excel for students, enrolments, finance, library, hostels.
+Data imports: bulk CSV/Excel for students, enrolments, finance, library, hostels (for very large batches; the Finance and Cards batch buttons are quicker for clearing or issuing by registration number).
 Reports: date range, decisions per day/service, top denial reasons, busiest readers, office reports, Download CSV (audited).
 Access logs: every scan, filter by registration number. Alerts: security alerts (lost card used, replayed code, suspicious reader), Acknowledge with a note.
 Audit trail: every staff change with before/after and reason, hash-chained. Staff & roles: add staff; edit name, change roles, suspend, disable (left KIU), reactivate, delete (never signed in only); see role permissions.

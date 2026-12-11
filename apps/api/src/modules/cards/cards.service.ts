@@ -8,6 +8,10 @@ import { AuthUser, RequestMeta } from '../../common/decorators';
 import { PageQuery, paged } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { raiseTask, resolveTasks } from '../tasks/tasks.util';
+
+/** Bulk issuance runs in bounded slices so any number of students fits a request time limit; the console loops. */
+export const BULK_ISSUE_SLICE = 20;
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alikes (0/O, 1/I)
 
@@ -58,7 +62,7 @@ export class CardsService {
     const where: Prisma.CardWhereInput = {
       ...(q.regNo ? { student: { regNo: q.regNo.toUpperCase() } } : {}),
       ...(q.status ? { status: q.status as never } : {}),
-      ...(q.q ? { OR: [{ cardNumber: { contains: q.q, mode: 'insensitive' } }, { student: { fullName: { contains: q.q, mode: 'insensitive' } } }] } : {}),
+      ...(q.q ? { OR: [{ cardNumber: { contains: q.q, mode: 'insensitive' } }, { student: { fullName: { contains: q.q, mode: 'insensitive' } } }, { student: { regNo: { contains: q.q, mode: 'insensitive' } } }] } : {}),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.card.findMany({ where, select: cardSelect, orderBy: { createdAt: 'desc' }, skip: q.skip, take: q.pageSize }),
@@ -91,7 +95,7 @@ export class CardsService {
   // ───────────────────────── issuance ─────────────────────────
 
   /** Creates a card in PENDING and a one-time wallet activation code (returned once; only its hash is stored). */
-  async issue(regNo: string, actor: AuthUser, meta: RequestMeta, opts: { replacesCardId?: string; reason?: string } = {}, tx?: Tx) {
+  async issue(regNo: string, actor: AuthUser, meta: RequestMeta, opts: { replacesCardId?: string; reason?: string; handover?: boolean } = {}, tx?: Tx) {
     const run = async (t: Tx) => {
       const student = await t.student.findFirst({ where: { regNo: regNo.toUpperCase(), deletedAt: null } });
       if (!student) throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Student not found' });
@@ -120,11 +124,52 @@ export class CardsService {
         select: cardSelect,
       });
       await this.event(t, card.id, 'ISSUED', actor.id, opts.reason ?? null);
-      await this.notify(t, student.id, 'CARD_ISSUED', 'New card issued', 'Open your wallet and enter the activation code from the card office.');
+      await resolveTasks(t, student.id, ['CARD_NEEDED', 'CARD_HANDOVER'], actor.id, 'card issued');
+      if (opts.handover) {
+        // issued by automation: nobody holds the code yet, so the card office generates it when the student comes in
+        await raiseTask(t, { kind: 'CARD_HANDOVER', studentId: student.id, cardId: card.id, title: `Card ready for ${student.fullName}`, body: `${student.regNo} was cleared and card ${card.cardNumber} was issued automatically. When the student comes in, generate their activation code and give it to them in person.` });
+        await this.notify(t, student.id, 'CARD_ISSUED', 'Your card is ready', 'You have been cleared and your KIU smart card was issued. Collect your activation code at the card office (bring your student ID), then enter it in My card.');
+      } else {
+        await this.notify(t, student.id, 'CARD_ISSUED', 'New card issued', 'Open your wallet and enter the activation code from the card office.');
+      }
       await this.audit.record({ actorId: actor.id, action: 'cards.issue', entityType: 'Card', entityId: card.id, after: card, reason: opts.reason ?? null, requestMeta: meta }, t);
       return { card, activationCode: code };
     };
     return tx ? run(tx) : this.prisma.$transaction(run);
+  }
+
+  /**
+   * Issues cards to many students: either the given registration numbers, or every active student without an active
+   * card (optionally only those Finance has cleared, optionally filtered by registration number / name). Works through
+   * one slice per call in registration-number order; pass back `nextCursor` until it is null. Activation codes are
+   * returned once, for printing; students who already have an active card are skipped, never re-issued.
+   */
+  async bulkIssue(input: { regNos?: string[]; q?: string; clearedOnly?: boolean; cursor?: string; reason: string }, actor: AuthUser, meta: RequestMeta) {
+    const semester = input.clearedOnly ? await this.prisma.semester.findFirst({ where: { isCurrent: true } }) : null;
+    if (input.clearedOnly && !semester) throw new ConflictException({ code: 'NO_CURRENT_SEMESTER', message: 'No current semester is configured' });
+    const where: Prisma.StudentWhereInput = {
+      deletedAt: null, accountStatus: 'ACTIVE', cards: { none: { status: 'ACTIVE' } },
+      ...(input.regNos?.length ? { regNo: { in: [...new Set(input.regNos.map((r) => r.trim().toUpperCase()).filter(Boolean))] } } : {}),
+      ...(input.q?.trim() ? { OR: [{ regNo: { contains: input.q.trim(), mode: 'insensitive' } }, { fullName: { contains: input.q.trim(), mode: 'insensitive' } }] } : {}),
+      ...(semester ? { statuses: { some: { semesterId: semester.id, examCleared: true } } } : {}),
+    };
+    const remaining = await this.prisma.student.count({ where: { ...where, ...(input.cursor ? { regNo: { ...(where.regNo as object ?? {}), gt: input.cursor } } : {}) } });
+    const slice = await this.prisma.student.findMany({
+      where: { ...where, ...(input.cursor ? { regNo: { ...(where.regNo as object ?? {}), gt: input.cursor } } : {}) },
+      orderBy: { regNo: 'asc' }, take: BULK_ISSUE_SLICE, select: { regNo: true, fullName: true },
+    });
+    const issued: { regNo: string; fullName: string; cardNumber: string; activationCode: string }[] = [];
+    const skipped: { regNo: string; reason: string }[] = [];
+    for (const s of slice) {
+      try {
+        const r = await this.issue(s.regNo, actor, meta, { reason: input.reason });
+        issued.push({ regNo: s.regNo, fullName: s.fullName, cardNumber: r.card.cardNumber, activationCode: r.activationCode });
+      } catch (e) {
+        skipped.push({ regNo: s.regNo, reason: (e as { response?: { message?: string } }).response?.message ?? 'Could not issue' });
+      }
+    }
+    const last = slice.at(-1)?.regNo ?? null;
+    return { issued, skipped, remaining: Math.max(0, remaining - slice.length), nextCursor: slice.length === BULK_ISSUE_SLICE ? last : null };
   }
 
   /** Issue a fresh activation code (e.g. student got a new phone). Previous device keys are revoked on use. */
@@ -136,6 +181,7 @@ export class CardsService {
     await this.prisma.$transaction(async (tx) => {
       await tx.card.update({ where: { id }, data: { activationHash: this.hashCode(code), activationExpiresAt: new Date(Date.now() + this.env.ACTIVATION_CODE_TTL_HOURS * 3_600_000) } });
       await this.event(tx, id, 'ACTIVATION_RESET', actor.id);
+      await resolveTasks(tx, card.studentId, ['CARD_HANDOVER'], actor.id, 'activation code handed over');
       await this.audit.record({ actorId: actor.id, action: 'cards.activation_reset', entityType: 'Card', entityId: id, requestMeta: meta }, tx);
     });
     return { cardId: id, activationCode: code };
@@ -169,6 +215,7 @@ export class CardsService {
         await tx.cardCredential.updateMany({ where: { cardId: card.id, kind: 'ED25519_QR', status: 'ACTIVE' }, data: { status: 'REVOKED', revokedAt: new Date() } });
         await tx.cardCredential.create({ data: { cardId: card.id, kind: 'ED25519_QR', publicKeyHex: input.devicePublicKeyHex.toLowerCase() } });
         await this.event(tx, card.id, 'ACTIVATED', null, input.deviceLabel?.slice(0, 80) ?? null);
+        await resolveTasks(tx, card.studentId, ['CARD_HANDOVER', 'CARD_NEEDED'], user.id, 'card activated by the student');
         await this.audit.record({ actorId: user.id, action: 'cards.activated', entityType: 'Card', entityId: card.id, after: { deviceLabel: input.deviceLabel ?? null }, requestMeta: meta }, tx);
       });
     } catch (e) {

@@ -27,8 +27,8 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
   LOGIN_MAX_FAILURES: z.coerce.number().int().min(1).default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
-  THROTTLE_DEFAULT_LIMIT: z.coerce.number().int().min(1).default(120), // requests / minute / IP
-  THROTTLE_LOGIN_LIMIT: z.coerce.number().int().min(1).default(10), // auth attempts / minute / IP
+  THROTTLE_DEFAULT_LIMIT: z.coerce.number().int().min(1).default(600), // requests / minute / IP
+  THROTTLE_LOGIN_LIMIT: z.coerce.number().int().min(1).default(30), // auth attempts / minute / IP (a campus or mobile network shares one IP; accounts also lock after repeated failures)
   THROTTLE_READER_LIMIT: z.coerce.number().int().min(1).default(600), // requests / minute / reader key (spec: >=20 students/min x ~3 calls)
   THROTTLE_READER_IP_LIMIT: z.coerce.number().int().min(1).default(6000), // ceiling per IP for all reader traffic (bounds spoofed key ids)
   SEED_DEMO_ACCOUNTS: bool,

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiCookieAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { AuthUser, CurrentUser, ReqMeta, RequestMeta, RequirePermissions } from '../../common/decorators';
 import { PageQuery } from '../../common/pagination';
 import { CardsService } from './cards.service';
@@ -10,6 +10,13 @@ class IssueCardDto {
 }
 class ReasonDto {
   @ApiProperty() @IsString() @MinLength(5) @MaxLength(300) reason!: string;
+}
+class BulkIssueDto extends ReasonDto {
+  @ApiPropertyOptional({ type: [String], description: 'Specific registration numbers (up to 5000). Omit to select by filter.' })
+  @IsOptional() @IsArray() @ArrayMaxSize(5000) @IsString({ each: true }) @MaxLength(32, { each: true }) regNos?: string[];
+  @ApiPropertyOptional({ description: 'Registration number or name contains (e.g. 2026-BCS)' }) @IsOptional() @IsString() @MaxLength(60) q?: string;
+  @ApiPropertyOptional({ description: 'Only students Finance has cleared for this semester' }) @IsOptional() @IsBoolean() clearedOnly?: boolean;
+  @ApiPropertyOptional({ description: 'nextCursor from the previous call' }) @IsOptional() @IsString() @MaxLength(32) cursor?: string;
 }
 class ReplaceDto extends ReasonDto {
   @ApiPropertyOptional({ description: 'Replacement-fee status per KIU policy (e.g. PAID, WAIVED, PENDING).' })
@@ -51,6 +58,10 @@ export class CardsController {
   /** Issues a PENDING card + one-time activation code (shown once). Alias: POST /cards/issue. */
   @RequirePermissions('cards.issue') @Post(['cards', 'cards/issue'])
   issue(@Body() dto: IssueCardDto, @CurrentUser() u: AuthUser, @ReqMeta() meta: RequestMeta) { return this.cards.issue(dto.regNo, u, meta); }
+
+  /** Issues cards to many students, one slice per call (repeat with nextCursor). Codes are returned once, for printing. */
+  @RequirePermissions('cards.issue') @Post('cards/bulk-issue') @HttpCode(200)
+  bulkIssue(@Body() dto: BulkIssueDto, @CurrentUser() u: AuthUser, @ReqMeta() meta: RequestMeta) { return this.cards.bulkIssue(dto, u, meta); }
 
   @RequirePermissions('cards.issue') @Post('cards/:id/reset-activation') @HttpCode(200)
   reset(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser, @ReqMeta() meta: RequestMeta) { return this.cards.resetActivation(id, u, meta); }

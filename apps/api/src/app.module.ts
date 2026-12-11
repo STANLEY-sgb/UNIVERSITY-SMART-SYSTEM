@@ -17,6 +17,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthGuard, PermissionsGuard } from './modules/auth/auth.guards';
 import { CardsModule } from './modules/cards/cards.module';
+import { TasksModule } from './modules/tasks/tasks.module';
 import { HealthController } from './modules/health/health.controller';
 import { MailModule } from './modules/mail/mail.service';
 import { ReadersModule } from './modules/readers/readers.module';
@@ -63,6 +64,7 @@ export function buildAppModule(env: Env = loadEnv()) {
       ReadersModule,
       RulesModule,
       CardsModule,
+      TasksModule,
       AdminModule,
       UniversityModule,
       EventsModule,

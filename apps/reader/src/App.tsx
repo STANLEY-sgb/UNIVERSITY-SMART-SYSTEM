@@ -1,5 +1,5 @@
 import { OfflineEngine, type SignedManifest } from '@kiu/offline-core';
-import { AssistantPanel, Banner, BrandLogo, Button, Card, ColorModeSwitcher, EmptyState, ResultPanel, SERVICE_ROLE, Segmented, StatusChip, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
+import { AssistantPanel, Banner, BrandLogo, Button, Card, ColorModeSwitcher, EmptyState, ResultPanel, SERVICE_ROLE, Segmented, StatusChip, UpdateNotice, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
 import { CloudOff, RefreshCw, Volume2, VolumeX, Wifi } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaceScan, type FaceOutcome } from './components/FaceScan';
@@ -197,6 +197,7 @@ export function App() {
 
   return (
     <main className="kiu-page">
+      <UpdateNotice />
       <header className="kiu-row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <div className="kiu-row" style={{ gap: 12, flexWrap: 'nowrap' }}>
           <BrandLogo size={44} wordmark={false} />

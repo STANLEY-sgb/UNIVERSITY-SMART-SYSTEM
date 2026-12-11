@@ -94,6 +94,9 @@ Device-level failures are HTTP errors (401 `READER_AUTH_REQUIRED/READER_UNKNOWN/
 |---|---|---|
 | `POST /cards` (alias `/cards/issue`) | `cards.issue` | `{regNo}` → PENDING card + `activationCode` (**shown once**, 72 h TTL, only its SHA-256 is stored). Student must be ACTIVE; 409 if they already hold an ACTIVE card; supersedes an unactivated card |
 | `GET /cards` · `GET /cards/:id` · `GET /cards/:id/history` | `cards.view` | filters `regNo, status, q`; never returns UID, hashes or keys |
+| `POST /cards/bulk-issue` | `cards.issue` | `{reason, regNos?[≤5000] \| q?, clearedOnly?, cursor?}` → `{issued[{regNo, fullName, cardNumber, activationCode}], skipped, remaining, nextCursor}`. Active students without an ACTIVE card; 20 per call; codes shown once |
+| `GET /tasks` | signed-in staff | Open tasks whose permission the caller holds (`CARD_HANDOVER`, `CARD_NEEDED` → `cards.issue`; `REGISTRATION_PENDING` → `registry.manage`); paginated. Resolved automatically by the matching action (reset-activation / activation / issue / registration confirmed) |
+| `POST /tasks/:id/done` | holder of the task's permission | `{note?}` dismisses the task for everyone; 403 for other offices, 404 once done |
 | `POST /cards/:id/block` · `POST /cards/:id/unblock` · `PATCH /cards/:id` `{status: BLOCKED\|ACTIVE, reason}` | `cards.block` | reason ≥ 5 chars; each bumps the revocation version, notifies the student, audited |
 | `POST /cards/:id/report-lost` | `cards.block` | LOST is **final** (409 `LOST_CARD_FINAL` on unblock); revokes all credentials; idempotent |
 | `POST /cards/:id/replace` | `cards.replace` | `{reason, feeStatus?}`; retires the old card, issues a new UID/number/keys; 409 `ALREADY_REPLACED` |
@@ -136,7 +139,8 @@ Every write needs a `reason` where noted, is audited with before/after, bumps th
 | Method & path | Permission | Notes |
 |---|---|---|
 | `GET /finance/students` | `finance.view` | `q`, `clearance=cleared\|pending`; paginated |
-| `PATCH /finance/students/:regNo` | `finance.update` | `{feesPaidPercent?, examCleared?, reason}` (≥1 field; 0–100); notifies the student when clearance changes |
+| `PATCH /finance/students/:regNo` | `finance.update` | `{feesPaidPercent?, examCleared?, hostelFeesPaid?, mealPlanActive?, reason}` (≥1 field; 0–100); notifies the student when clearance changes. Response includes `automation: {examClearedAutomatically, cardIssued}`. With policy `auto_exam_clearance`, fees ≥ `exam_min_fees_percent` clear the student unless `examCleared` is sent; with `auto_issue_cards`, a newly cleared student without a card gets a PENDING card and a `CARD_HANDOVER` task (else a `CARD_NEEDED` task); an unregistered newly cleared student raises `REGISTRATION_PENDING` |
+| `POST /finance/students/bulk` | `finance.update` | `{set: {feesPaidPercent?, examCleared?, hostelFeesPaid?, mealPlanActive?}, reason, regNos?[≤5000] \| q?, clearance?, cursor?}` → `{updated, cardsIssued, skipped[{regNo, reason}], remaining, nextCursor}`. One slice (25 students, reg-no order) per call; repeat with `nextCursor` until null. Each student is updated, audited and automated as by the single update |
 | `PATCH /registry/students/:regNo/registration` | `registry.manage` | `{semesterRegistered, reason}` |
 | `GET /library/loans` | `library.view` | `regNo`, `status=ACTIVE\|OVERDUE\|RETURNED`; paginated |
 | `POST /library/loans` | `library.manage` | `{regNo, itemRef, title, days?}`; re-checks `LIBRARY_BORROW` eligibility first (409 with the rule's reason code) |

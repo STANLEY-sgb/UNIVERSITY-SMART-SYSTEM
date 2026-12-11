@@ -1,10 +1,11 @@
-import { AssistantPanel, Banner, BrandLogo, Toaster, Button, ColorModeSwitcher, OfflineBar, RolePill, Skeleton, roleSlugFor, roleTheme, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
+import { AssistantPanel, Banner, BrandLogo, Toaster, Button, ColorModeSwitcher, OfflineBar, UpdateNotice, RolePill, Skeleton, roleSlugFor, roleTheme, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn } from '@kiu/ui';
 import { Activity, Bell, CreditCard, GraduationCap, LogOut, Menu, Radio, ScrollText, ShieldCheck, Users as UsersIcon, X, ClipboardList, Wallet, BookOpen, Building2, Utensils, CalendarDays, Upload, BarChart3, FileCheck2, ScanFace, Settings as SettingsIcon, ShieldAlert, Landmark, LayoutGrid } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, offline } from './lib/api';
 import { can, type Me } from './lib/auth';
 import { ROUTE_META } from './lib/nav';
 import { MeContext } from './components/Common';
+import { TasksBell } from './components/Batch';
 import { Cards } from './pages/Cards';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
@@ -38,12 +39,12 @@ const ROUTES = ROUTE_META.map((m) => ({ ...m, icon: ICONS[m.path], render: PAGES
 const assistantIntro = () => api<AssistantIntro>('GET', '/assistant/intro');
 const assistantSend = (messages: AssistantTurn[]) => api<AssistantReply>('POST', '/assistant/chat', { messages });
 
-const hash = () => location.hash.slice(1) || '/';
+const hash = () => location.hash.slice(1).split('?')[0] || '/';
 /** Roles that work on handheld devices at doors and desks get a bottom quick bar on phones and tablets. */
 const FIELD_ROLES = ['SECURITY_OFFICER', 'CAFETERIA_OPERATOR', 'INVIGILATOR', 'BIOMETRIC_OFFICER', 'HOSTEL_WARDEN'];
 const OFFICE_ROLES = ['SUPER_ADMIN', 'ICT_ADMIN', 'REGISTRY_OFFICER', 'FINANCE_OFFICER', 'CARD_OFFICER', 'MANAGEMENT', 'LIBRARIAN'];
-const initials = (name: string) => name.split(/s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-const roleName = (code: string) => code.replace(/_/g, ' ').toLowerCase().replace(/w/g, (c) => c.toUpperCase());
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const roleName = (code: string) => code.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -102,10 +103,12 @@ export function App() {
               <span className="muted" style={{ fontSize: '.76rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.roles.map(roleName).join(', ')}</span>
             </span>
           </div>
+          <TasksBell key={path} />
           <ColorModeSwitcher compact />
           <Button variant="secondary" aria-label="Sign out" data-testid="signout" onClick={() => void signOut()}><LogOut size={16} aria-hidden /><span className="kiu-hide-sm">Sign out</span></Button>
         </header>
         <main className="kiu-main" id="main">
+          <UpdateNotice />
           <OfflineBar onSync={() => void offline.syncNow()} onDismiss={(id) => void offline.dismiss(id)} />
           {current ? current.render(me)
             : fallback ? <Banner tone="warn">You do not have access to that page. <a href={`#${fallback.path}`}>Go to {fallback.label}</a>.</Banner>

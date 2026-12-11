@@ -1,4 +1,4 @@
-import { AssistantPanel, Banner, BrandLogo, Card, ColorModeSwitcher, HeroStat, Nav, OfflineBar, RoleHero, SYNCED_EVENT, Skeleton, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn, type NavItem } from '@kiu/ui';
+import { AssistantPanel, Banner, BrandLogo, Card, ColorModeSwitcher, HeroStat, Nav, OfflineBar, RoleHero, UpdateNotice, SYNCED_EVENT, Skeleton, useRoleTheme, type AssistantIntro, type AssistantReply, type AssistantTurn, type NavItem } from '@kiu/ui';
 import { Bell, History, Home, ShieldCheck, User, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, offline } from './lib/api';
@@ -69,6 +69,7 @@ export function App() {
       </header>
       <Nav items={items} current={path} onNavigate={go} brand={<BrandLogo size={36} subtitle="Student wallet" />} trailing={<ColorModeSwitcher compact align="right" />} />
       <main className="kiu-page">
+        <UpdateNotice />
         <OfflineBar offlineNote="Your card's QR code still works offline." onSync={() => void offline.syncNow()} onDismiss={(id) => void offline.dismiss(id)} />
         {path === '/' && (
           <div className="kiu-stack">

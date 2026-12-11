@@ -6,6 +6,8 @@ export const DEFAULT_POLICY = {
   fine_limit_ugx: 50_000,       // awaiting KIU confirmation
   exam_min_fees_percent: 100,   // PDF example only, NOT official policy; exam rule uses Finance's exam_cleared fact
   gate_direction_required: false, // when true a gate scan without ENTRY/EXIT is refused; awaiting KIU confirmation
+  auto_exam_clearance: true,    // recording fees at or above exam_min_fees_percent grants examination clearance
+  auto_issue_cards: true,       // a student who becomes cleared and has no card gets one issued (code handed over in person)
 } as const;
 
 export type Facts = Record<string, unknown>;

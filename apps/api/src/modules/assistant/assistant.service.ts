@@ -64,9 +64,11 @@ export class AssistantService {
     }
     if (a.kind === 'staff') {
       const roles = a.user.roles.map(roleName).join(', ');
+      const tasks = await this.prisma.workTask.count({ where: { resolvedAt: null, permission: { in: a.user.permissions } } });
+      const waiting = tasks ? ` Your office has ${tasks} task${tasks === 1 ? '' : 's'} waiting (the bell at the top).` : '';
       return {
         enabled,
-        greeting: `Hello, ${a.user.displayName}! I'm the KIU Assistant. You're signed in as ${a.user.email} (${roles}). I can explain any procedure and look up records your role is allowed to see. How can I help?`,
+        greeting: `Hello, ${a.user.displayName}! I'm the KIU Assistant. You're signed in as ${a.user.email} (${roles}).${waiting} I can explain any procedure and look up records your role is allowed to see. How can I help?`,
         suggestions: this.staffSuggestions(a.user),
       };
     }
@@ -82,8 +84,8 @@ export class AssistantService {
     const has = (p: string) => u.permissions.includes(p);
     const out: string[] = [];
     if (has('students.view')) out.push('Look up a student by registration number');
-    if (has('cards.issue')) out.push('How do I issue a card?');
-    if (has('finance.update')) out.push('How do I clear a student for exams?');
+    if (has('cards.issue')) out.push('How do I issue cards in bulk?');
+    if (has('finance.update')) out.push('How do I clear many students at once?');
     if (has('registry.manage')) out.push('How do I register a new student?');
     if (has('readers.manage')) out.push('How do I set up a new reader?');
     if (has('reports.view')) out.push('How busy is campus today?');
@@ -156,6 +158,11 @@ export class AssistantService {
       return {
         you: { name: a.user.displayName, email: a.user.email, roles: a.user.roles.map(roleName) },
         console_pages_you_can_open: visibleRoutes(a.user.permissions).map((r) => r.label),
+        open_tasks_for_your_office: await this.prisma.workTask.findMany({
+          where: { resolvedAt: null, permission: { in: a.user.permissions } }, orderBy: { createdAt: 'desc' }, take: 10,
+          select: { kind: true, title: true, createdAt: true },
+        }),
+        open_tasks_total: await this.prisma.workTask.count({ where: { resolvedAt: null, permission: { in: a.user.permissions } } }),
       };
     }
     const r = await this.prisma.reader.findUniqueOrThrow({
@@ -385,6 +392,8 @@ const FAQ: { for: Asker['kind'][]; keys: string[]; answer: string }[] = [
   { for: ['student', 'staff'], keys: ['password', 'forgot'], answer: 'Password reset by email is not connected yet. Ask the ICT office to reset it for you.' },
   { for: ['student'], keys: ['exam'], answer: 'For the exam hall you need: active account, registered this semester, cleared by Finance, enrolled in the course, the right room and the entry window. **My access** shows which one is missing.' },
   { for: ['student'], keys: ['account', 'register', 'sign up', 'signup'], answer: 'To create a wallet account you need your registration number and the email Registry recorded. If the number is not found, Registry has not registered you yet.' },
+  { for: ['staff'], keys: ['batch', 'bulk', 'many', 'at once', 'multiple', 'all students'], answer: 'Many students at once: **Finance → Batch update…** (tick rows, paste registration numbers, or use everyone matching the search) to clear or mark fees paid; **Cards → Issue in bulk…** to issue cards to everyone without one (download the activation codes as CSV). Any number is processed in groups with a progress bar, and every student is audited.' },
+  { for: ['staff'], keys: ['task', 'bell', 'notification', 'automat'], answer: 'Automation: when Finance records full fees the student is cleared and, if they have no card, one is issued automatically. The card office then sees a task under the **bell** to hand over the code, and Registry sees one to confirm registration. A task disappears once the work is done or someone presses the tick. The switches are in **Settings → Automation**.' },
   { for: ['staff'], keys: ['issue', 'card'], answer: 'Issue a card: **Students** → open the student → **Issue card** (or **Cards** → Issue). Give the activation code to the student in person; it is shown once and lasts 72 hours.' },
   { for: ['staff'], keys: ['reader', 'provision'], answer: 'New reader: **Readers → Provision reader**, choose service and venue. Copy the Reader ID, Key ID and Secret (shown once) into the reader app on the device.' },
   { for: ['staff'], keys: ['register', 'new student', 'import'], answer: 'Register a student: **Students → Register student**, or many at once in **Data imports** (CSV/Excel).' },

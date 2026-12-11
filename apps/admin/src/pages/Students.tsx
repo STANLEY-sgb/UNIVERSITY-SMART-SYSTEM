@@ -3,7 +3,7 @@ import { FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
-import { fmt, qs, useApi, type Paged } from '../lib/hooks';
+import { fmt, hashParam, qs, useApi, type Paged } from '../lib/hooks';
 import { DeleteModal, EditModal, PageHeader, ReasonModal, SecretModal, errText, recordActions } from '../components/Common';
 
 interface Row { id: string; regNo: string; fullName: string; yearOfStudy: number; accountStatus: string; programme: { code: string; name: string }; cards: { cardNumber: string; status: string }[] }
@@ -56,9 +56,10 @@ function CreateStudentModal({ onClose, onCreated }: { onClose: () => void; onCre
 }
 
 export function Students({ me }: { me: Me }) {
+  // opened from a task or link: #/students?q=<reg no>
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(() => hashParam('q'));
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<{ id: string; mode?: 'edit' | 'delete' } | null>(null);

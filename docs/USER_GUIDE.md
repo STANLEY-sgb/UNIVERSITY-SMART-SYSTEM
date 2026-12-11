@@ -112,7 +112,29 @@ reg_no,full_name,programme_code,year_of_study,email
 | **Audit trail** | Every staff change with before and after values and the reason. Tamper-evident (hash-chained). |
 | **Staff & roles** | Add staff; per account: **Edit name**, **Change roles**, **Suspend** (sessions end at once), **Disable** (staff who have left), **Reactivate**, **Delete**. Only a Super Administrator can change or delete a Super Administrator account. See each role's permissions. |
 
-### 4.1 Correcting mistakes: edit, rename, delete
+### 4.1 Working with many students at once, automation and tasks
+
+**Batch finance update** (Finance page, **Batch update…**). Choose who:
+
+* **ticked rows**: tick students in the list; the box in the header ticks the whole page. Show 15, 30, 50 or 100 rows per page;
+* **pasted registration numbers**: one per line, or separated by commas (up to 5,000 per run); or
+* **everyone matching the current search and filter**, for example every `2026-BCS` student who is *Not cleared*. There is no upper limit.
+
+Then pick one change (**Fees fully paid (100%)**, **Clear for examinations**, **Withdraw examination clearance**, **Hostel fees paid**, **Meal plan active**) and give a reason. The console works through the students in groups and shows a progress bar with a **Stop** button. Each student is updated and audited individually, exactly as with a single update. Unknown registration numbers are listed as *skipped*.
+
+**Issue cards in bulk** (Cards page, **Issue in bulk…**). Either paste registration numbers, or issue a card to **everyone without one** whose registration number or name contains a filter, optionally only students Finance has cleared. Students who already hold an active card are skipped. When it finishes, press **Download codes (CSV)**: the activation codes are shown only this once. Give each student their own code in person.
+
+**Automation** (switch on or off in **Settings → Access policy values → Automation**; both are on by default):
+
+1. When Finance records fees at or above the policy minimum (*Minimum fees paid for exam clearance*), the student is **cleared for examinations automatically**. If Finance unticks *Cleared for examinations* on purpose, that always wins.
+2. When a student who has no card becomes cleared, a **card is issued automatically** and the student is told in their wallet to collect the activation code. The card office gets a **Card ready** task. If automatic issuance is off, the card office gets an **Issue a card** task instead.
+3. If the student is not yet registered this semester, the Registry gets a **Confirm registration** task.
+
+**Tasks (the bell at the top of the console).** The bell shows how many tasks are waiting **for your office only**: card hand-overs and cards to issue for the card office, and registrations to confirm for the Registry. Each task has a button that opens the right page for that student. A task **disappears for everyone** as soon as the work is done, wherever it is done: the code is handed over (**Hand over code** on the card), the student activates the card, a card is issued, or the registration is confirmed. It also disappears when someone in the office presses the **✓** button. The KIU Assistant can tell you how many tasks are waiting and explain each step.
+
+**Updates while the system is running.** A new version goes live without stopping the system. A page that is already open shows **"A new version of KIU is available. Reload now"**. Work saved on the device is kept.
+
+### 4.2 Correcting mistakes: edit, rename, delete
 
 Every list row that you are allowed to change has a **⋮** button (on a wide screen the most common action, such as **Edit**, is also shown next to it). On a phone the menu opens as a sheet from the bottom of the screen.
 

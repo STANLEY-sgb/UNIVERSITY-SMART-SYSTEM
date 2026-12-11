@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { DeleteModal, EditModal, PageHeader, ReasonModal, errText, recordActions, useMe } from '../components/Common';
 
-interface PolicyView { values: { fine_limit_ugx: number; exam_min_fees_percent: number; gate_direction_required: boolean }; defaults: Record<string, unknown> }
+interface PolicyView { values: { fine_limit_ugx: number; exam_min_fees_percent: number; gate_direction_required: boolean; auto_exam_clearance: boolean; auto_issue_cards: boolean }; defaults: Record<string, unknown> }
 interface Venue { id: string; code: string; name: string; kind: string; capacity: number | null; opensAt: string | null; closesAt: string | null; readers: number }
 interface Semester { id: string; number: number; startsOn: string; endsOn: string; isCurrent: boolean }
 interface Session { id: string; code: string; startsOn: string; endsOn: string; isCurrent: boolean; semesters: Semester[] }
@@ -45,17 +45,17 @@ function ThemeCard() {
 
 function PolicyCard() {
   const p = useApi<PolicyView>('/settings/policy');
-  const [draft, setDraft] = useState<{ fine: string; fees: string; dir: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ fine: string; fees: string; dir: boolean; autoClear: boolean; autoCard: boolean } | null>(null);
   const [reason, setReason] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
   const v = p.data?.values;
-  const d = draft ?? (v ? { fine: String(v.fine_limit_ugx), fees: String(v.exam_min_fees_percent), dir: v.gate_direction_required } : null);
-  const changed = !!v && !!d && (Number(d.fine) !== v.fine_limit_ugx || Number(d.fees) !== v.exam_min_fees_percent || d.dir !== v.gate_direction_required);
+  const d = draft ?? (v ? { fine: String(v.fine_limit_ugx), fees: String(v.exam_min_fees_percent), dir: v.gate_direction_required, autoClear: v.auto_exam_clearance, autoCard: v.auto_issue_cards } : null);
+  const changed = !!v && !!d && (Number(d.fine) !== v.fine_limit_ugx || Number(d.fees) !== v.exam_min_fees_percent || d.dir !== v.gate_direction_required || d.autoClear !== v.auto_exam_clearance || d.autoCard !== v.auto_issue_cards);
   const valid = !!d && Number.isInteger(Number(d.fine)) && Number(d.fine) >= 0 && Number(d.fees) >= 0 && Number(d.fees) <= 100 && d.fees.trim() !== '' && d.fine.trim() !== '';
   const save = async () => {
     setErr(null); setOk(false);
-    try { await api('PATCH', '/settings/policy', { fine_limit_ugx: Number(d!.fine), exam_min_fees_percent: Number(d!.fees), gate_direction_required: d!.dir, reason }); setReason(''); setDraft(null); setOk(true); p.reload(); } catch (x) { setErr(errText(x)); }
+    try { await api('PATCH', '/settings/policy', { fine_limit_ugx: Number(d!.fine), exam_min_fees_percent: Number(d!.fees), gate_direction_required: d!.dir, auto_exam_clearance: d!.autoClear, auto_issue_cards: d!.autoCard, reason }); setReason(''); setDraft(null); setOk(true); p.reload(); } catch (x) { setErr(errText(x)); }
   };
   return (
     <Card className="kiu-stack">
@@ -68,6 +68,9 @@ function PolicyCard() {
             <Field id="pol-fees" label="Minimum fees paid for exam clearance (%)" inputMode="decimal" value={d.fees} onChange={(e) => setDraft({ ...d, fees: e.target.value })} />
           </div>
           <label className="kiu-row" style={{ minHeight: 44 }}><input type="checkbox" checked={d.dir} onChange={(e) => setDraft({ ...d, dir: e.target.checked })} style={{ width: 24, height: 24 }} /> Gate readers must send ENTRY or EXIT (turns on anti-passback for every gate scan)</label>
+          <h3 style={{ margin: '8px 0 0' }}>Automation</h3>
+          <label className="kiu-row" style={{ minHeight: 44 }}><input type="checkbox" checked={d.autoClear} onChange={(e) => setDraft({ ...d, autoClear: e.target.checked })} style={{ width: 24, height: 24 }} data-testid="policy-auto-clear" /> When Finance records fees at or above the minimum, clear the student for examinations automatically</label>
+          <label className="kiu-row" style={{ minHeight: 44 }}><input type="checkbox" checked={d.autoCard} onChange={(e) => setDraft({ ...d, autoCard: e.target.checked })} style={{ width: 24, height: 24 }} data-testid="policy-auto-card" /> When a student without a card is cleared, issue their card automatically (the card office is notified to hand over the code)</label>
           <Field id="pol-reason" label="Reason (audited)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="kiu-row"><Button onClick={save} disabled={!changed || !valid || reason.trim().length < 5} data-testid="policy-save">Save policy</Button></div>
         </>

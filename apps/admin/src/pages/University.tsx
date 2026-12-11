@@ -4,6 +4,72 @@ import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
 import { fmt, qs, useApi, type Paged } from '../lib/hooks';
 import { EditModal, PageHeader, errText, fromLocalInput, recordActions, toLocalInput } from '../components/Common';
+import { BatchProgress, parseRegNos, useBatch, type Slice } from '../components/Batch';
+
+interface FinanceSlice extends Slice { updated: number; cardsIssued: number }
+const BATCH_ACTIONS = {
+  paid: { label: 'Fees fully paid (100%): clears for exams and issues cards automatically', set: { feesPaidPercent: 100 } },
+  clear: { label: 'Clear for examinations', set: { examCleared: true } },
+  withdraw: { label: 'Withdraw examination clearance', set: { examCleared: false } },
+  hostel: { label: 'Hostel fees paid', set: { hostelFeesPaid: true } },
+  meals: { label: 'Meal plan active', set: { mealPlanActive: true } },
+} as const;
+
+/** One finance change for many students: the ticked rows, pasted registration numbers, or everyone matching the filter. */
+function FinanceBatchModal({ selected, filter, matching, onClose, onDone }: {
+  selected: string[]; filter: { q?: string; clearance?: string }; matching: number; onClose: () => void; onDone: () => void;
+}) {
+  const [scope, setScope] = useState<'selected' | 'list' | 'filter'>(selected.length ? 'selected' : 'list');
+  const [list, setList] = useState('');
+  const [act, setAct] = useState<keyof typeof BATCH_ACTIONS>('paid');
+  const [reason, setReason] = useState('');
+  const [result, setResult] = useState<{ updated: number; cardsIssued: number; skipped: Slice['skipped'] } | null>(null);
+  const b = useBatch<FinanceSlice>();
+  const pasted = parseRegNos(list);
+  const count = scope === 'selected' ? selected.length : scope === 'list' ? pasted.length : matching;
+  const ok = reason.trim().length >= 5 && count > 0 && count <= (scope === 'filter' ? Infinity : 5000);
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const who = scope === 'selected' ? { regNos: selected } : scope === 'list' ? { regNos: pasted } : { q: filter.q || undefined, clearance: filter.clearance || undefined };
+    const slices = await b.run('/finance/students/bulk', { ...who, set: BATCH_ACTIONS[act].set, reason: reason.trim() }, (s) => s.updated);
+    setResult({ updated: slices.reduce((n, s) => n + s.updated, 0), cardsIssued: slices.reduce((n, s) => n + s.cardsIssued, 0), skipped: slices.flatMap((s) => s.skipped) });
+    onDone();
+  };
+  return (
+    <Modal title="Batch finance update" onClose={b.running ? () => undefined : onClose} wide>
+      {result ? (
+        <div className="kiu-stack" data-testid="finance-batch-result">
+          <Banner tone="grant">{result.updated.toLocaleString()} student{result.updated === 1 ? '' : 's'} updated{result.cardsIssued ? `; ${result.cardsIssued.toLocaleString()} card${result.cardsIssued === 1 ? '' : 's'} issued automatically (the card office has been notified to hand over the codes)` : ''}.</Banner>
+          {b.err && <Banner tone="deny">Stopped early: {b.err}</Banner>}
+          {result.skipped.length > 0 && <details open><summary>Skipped ({result.skipped.length})</summary><ul>{result.skipped.slice(0, 200).map((s) => <li key={s.regNo}><span className="mono">{s.regNo}</span>: {s.reason}</li>)}</ul></details>}
+          <Button onClick={onClose}>Close</Button>
+        </div>
+      ) : (
+        <form className="kiu-stack" onSubmit={go}>
+          <fieldset className="kiu-stack" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend><strong>Students</strong></legend>
+            {selected.length > 0 && <label className="kiu-row" style={{ minHeight: 44 }}><input type="radio" name="scope" checked={scope === 'selected'} onChange={() => setScope('selected')} /> The {selected.length} ticked in the list</label>}
+            <label className="kiu-row" style={{ minHeight: 44 }}><input type="radio" name="scope" checked={scope === 'list'} onChange={() => setScope('list')} data-testid="batch-scope-list" /> Paste registration numbers</label>
+            <label className="kiu-row" style={{ minHeight: 44 }}><input type="radio" name="scope" checked={scope === 'filter'} onChange={() => setScope('filter')} data-testid="batch-scope-filter" /> Everyone matching the current search and filter ({matching.toLocaleString()})</label>
+          </fieldset>
+          {scope === 'list' && <TextArea id="batch-list" label={`Registration numbers (one per line or comma-separated) · ${pasted.length.toLocaleString()} found`} value={list} onChange={(e) => setList(e.target.value)} />}
+          <div className="kiu-field"><label htmlFor="batch-act">Change</label>
+            <select id="batch-act" className="kiu-input" value={act} onChange={(e) => setAct(e.target.value as keyof typeof BATCH_ACTIONS)} data-testid="batch-action">
+              {Object.entries(BATCH_ACTIONS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+          </div>
+          <TextArea id="batch-reason" label="Reason (recorded in the audit trail for every student, 5+ characters)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <BatchProgress running={b.running} done={b.done} left={b.left} onCancel={b.cancel} />
+          {b.err && <Banner tone="deny">{b.err}</Banner>}
+          <div className="kiu-row">
+            <Button type="submit" disabled={!ok || b.running} data-testid="batch-run">{b.running ? 'Working…' : `Apply to ${count.toLocaleString()} student${count === 1 ? '' : 's'}`}</Button>
+            <Button variant="secondary" onClick={onClose} disabled={b.running}>Cancel</Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
 
 interface FinanceRow { id: string; regNo: string; fullName: string; programme: string; feesPaidPercent: number; examCleared: boolean; hostelFeesPaid: boolean; mealPlanActive: boolean; updatedAt: string }
 
@@ -54,8 +120,15 @@ export function Finance({ me }: { me: Me }) {
   const [clearance, setClearance] = useState('');
   const [page, setPage] = useState(1);
   const [edit, setEdit] = useState<FinanceRow | null>(null);
-  const { data, error, loading, reload } = useApi<Paged<FinanceRow>>(`/finance/students${qs({ q: q.trim() || undefined, clearance: clearance || undefined, page, pageSize: 15 })}`);
+  const [size, setSize] = useState(15);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [batch, setBatch] = useState(false);
+  const { data, error, loading, reload } = useApi<Paged<FinanceRow>>(`/finance/students${qs({ q: q.trim() || undefined, clearance: clearance || undefined, page, pageSize: size })}`);
   const canEdit = can(me, 'finance.update');
+  const rows = data?.data ?? [];
+  const allOnPage = rows.length > 0 && rows.every((r) => picked.has(r.regNo));
+  const toggle = (regNo: string) => setPicked((p) => { const n = new Set(p); if (n.has(regNo)) n.delete(regNo); else n.add(regNo); return n; });
+  const togglePage = () => setPicked((p) => { const n = new Set(p); rows.forEach((r) => (allOnPage ? n.delete(r.regNo) : n.add(r.regNo))); return n; });
   return (
     <div className="kiu-stack">
       <PageHeader title="Finance clearance" />
@@ -67,13 +140,29 @@ export function Finance({ me }: { me: Me }) {
               <option value="">All</option><option value="cleared">Cleared</option><option value="pending">Not cleared</option>
             </select>
           </div>
+          <div className="kiu-field"><label htmlFor="fsize">Rows per page</label>
+            <select id="fsize" className="kiu-input" value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }}>
+              {[15, 30, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </div>
         </div>
+        {canEdit && (
+          <div className="kiu-row" style={{ marginTop: 12, justifyContent: 'space-between' }} data-testid="finance-batchbar">
+            <span className="muted">{picked.size ? `${picked.size.toLocaleString()} selected` : 'Tick students, paste registration numbers, or use everyone matching the filter.'}</span>
+            <div className="kiu-row">
+              {picked.size > 0 && <Button variant="secondary" onClick={() => setPicked(new Set())}>Clear selection</Button>}
+              <Button onClick={() => setBatch(true)} data-testid="finance-batch-open">Batch update…</Button>
+            </div>
+          </div>
+        )}
       </Card>
       {error && <Banner tone="deny">{error}</Banner>}
       <Card>
         {loading && !data ? <Skeleton h={160} /> : (
           <>
-            <DataTable testId="finance" rows={data?.data ?? []} empty="No students match." columns={[
+            <DataTable testId="finance" rows={rows} empty="No students match." columns={[
+              ...(canEdit ? [{ key: 'pick', className: 'pick', header: <label className="kiu-pick"><input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={togglePage} data-testid="finance-pick-page" /></label>,
+                render: (r: FinanceRow) => <label className="kiu-pick"><input type="checkbox" aria-label={`Select ${r.regNo}`} checked={picked.has(r.regNo)} onChange={() => toggle(r.regNo)} data-testid={`finance-pick-${r.regNo}`} /></label> }] : []),
               { key: 'regNo', header: 'Reg. no.', render: (r) => <span className="mono">{r.regNo}</span> },
               { key: 'fullName', header: 'Name', render: (r) => r.fullName },
               { key: 'programme', header: 'Programme', render: (r) => r.programme },
@@ -93,6 +182,8 @@ export function Finance({ me }: { me: Me }) {
         )}
       </Card>
       {edit && <FinanceModal row={edit} onClose={() => setEdit(null)} onSaved={reload} />}
+      {batch && <FinanceBatchModal selected={[...picked]} filter={{ q: q.trim(), clearance }} matching={data?.meta.total ?? 0}
+        onClose={() => setBatch(false)} onDone={() => { setPicked(new Set()); reload(); }} />}
     </div>
   );
 }

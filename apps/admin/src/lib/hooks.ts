@@ -45,6 +45,9 @@ export const qs = (params: Record<string, string | number | undefined | null>): 
 
 export interface Paged<T> { data: T[]; meta: { page: number; pageSize: number; total: number; totalPages: number } }
 
+/** A value passed in the address after the page, e.g. #/cards?q=2026-BCS-0001 (links from tasks and the assistant). */
+export const hashParam = (key: string) => new URLSearchParams(location.hash.split('?')[1] ?? '').get(key) ?? '';
+
 export const fmt = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString() : '—');
 
 export type LiveState = 'connecting' | 'live' | 'reconnecting';

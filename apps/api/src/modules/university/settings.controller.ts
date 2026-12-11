@@ -16,6 +16,8 @@ class PolicyDto {
   @ApiPropertyOptional({ description: 'Library fines (UGX) above which borrowing is refused' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100_000_000) fine_limit_ugx?: number;
   @ApiPropertyOptional({ description: 'Minimum % of fees paid for examination clearance' }) @IsOptional() @IsNumber() @Min(0) @Max(100) exam_min_fees_percent?: number;
   @ApiPropertyOptional({ description: 'When true, gate readers must send ENTRY/EXIT' }) @IsOptional() @IsBoolean() gate_direction_required?: boolean;
+  @ApiPropertyOptional({ description: 'Recording fees at or above exam_min_fees_percent grants examination clearance automatically' }) @IsOptional() @IsBoolean() auto_exam_clearance?: boolean;
+  @ApiPropertyOptional({ description: 'Issue a card automatically when a student without one becomes cleared' }) @IsOptional() @IsBoolean() auto_issue_cards?: boolean;
   @ApiProperty() @IsString() @MinLength(5) @MaxLength(300) reason!: string;
 }
 class VenueDto {
