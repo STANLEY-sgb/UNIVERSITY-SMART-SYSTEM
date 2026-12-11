@@ -220,6 +220,18 @@ export class AccessService {
 
     }
 
+    // ── 3c. Venue opening hours (Settings → Venues). Examinations follow their own timetable instead. ──
+    if (reader.serviceCode !== 'EXAM') {
+      const venue = await this.prisma.venue.findUnique({ where: { id: reader.venueId }, select: { name: true, opensAt: true, closesAt: true } });
+      if (venue?.opensAt && venue.closesAt) {
+        const t = new Date(); const nowMin = t.getHours() * 60 + t.getMinutes();
+        const min = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+        if (nowMin < min(venue.opensAt) || nowMin >= min(venue.closesAt)) {
+          return deny(REASON_CODES.OUTSIDE_TIME_WINDOW, `${venue.name} is closed now. Opening hours: ${venue.opensAt} to ${venue.closesAt}.`, { ...ids, showStudent: true });
+        }
+      }
+    }
+
     // ── 4. Published rule ──
     const rule = await this.prisma.accessRule.findFirst({ where: { service: { code: reader.serviceCode } }, include: { published: true } });
     if (!rule?.published) return deny(REASON_CODES.RULE_MISSING, 'No access rule is published for this service.', { ...ids, showStudent: true });

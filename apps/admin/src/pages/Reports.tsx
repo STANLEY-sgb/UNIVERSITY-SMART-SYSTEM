@@ -1,4 +1,4 @@
-import { Banner, BarChart, Button, Card, DataTable, Skeleton } from '@kiu/ui';
+import { Banner, BarChart, Button, Card, DataTable, Skeleton, DateField } from '@kiu/ui';
 import { useState } from 'react';
 import { api, download } from '../lib/api';
 import { can, type Me } from '../lib/auth';
@@ -52,8 +52,8 @@ function DomainReports() {
           <select id="dr-kind" className="kiu-input" value={cur?.id ?? ''} onChange={(e) => { setKind(e.target.value); setData(null); }}>{cat.data.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
         </div>
         {cur?.ranged && <>
-          <div className="kiu-field"><label htmlFor="dr-from">From</label><input id="dr-from" className="kiu-input" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
-          <div className="kiu-field"><label htmlFor="dr-to">To</label><input id="dr-to" className="kiu-input" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
+          <DateField id="dr-from" label="From" value={from} onChange={setFrom} />
+          <DateField id="dr-to" label="To" value={to} onChange={setTo} />
         </>}
         <Button onClick={run} disabled={busy} data-testid="domain-run">{busy ? 'Working…' : 'Run'}</Button>
         {cur?.canExport && <Button variant="secondary" onClick={exportCsv} disabled={busy} data-testid="domain-export">Download CSV</Button>}
@@ -91,8 +91,8 @@ export function Reports({ me }: { me: Me }) {
       <PageHeader title="Reports" />
       <Card>
         <div className="kiu-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
-          <div className="kiu-field"><label htmlFor="rep-from">From</label><input id="rep-from" className="kiu-input" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
-          <div className="kiu-field"><label htmlFor="rep-to">To</label><input id="rep-to" className="kiu-input" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
+          <DateField id="rep-from" label="From" value={from} onChange={setFrom} />
+          <DateField id="rep-to" label="To" value={to} onChange={setTo} />
           <Button onClick={run} disabled={!from || !to} data-testid="report-run">Run report</Button>
           {canExport && <Button variant="secondary" onClick={exportCsv} disabled={busy} data-testid="report-export">{busy ? 'Preparing…' : 'Download CSV'}</Button>}
         </div>

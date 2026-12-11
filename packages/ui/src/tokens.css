@@ -103,6 +103,12 @@ select.kiu-input { cursor: pointer; }
 .kiu-input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(var(--role-tint-rgb), .25); border-radius: var(--radius-input); }
 .kiu-input[aria-invalid="true"] { border-color: var(--deny); box-shadow: 0 0 0 3px var(--deny-bg); }
 textarea.kiu-input { min-height: 96px; resize: vertical; }
+.kiu-date { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.kiu-date > legend { float: left; width: 100%; padding: 0; margin-bottom: 6px; font: 650 .85rem var(--font-head); color: var(--ink); }
+.kiu-date-parts { clear: both; display: grid; grid-template-columns: minmax(3.4em, .8fr) minmax(7.2em, 2fr) minmax(4.6em, 1fr); gap: 8px; }
+.kiu-date-parts > .kiu-input { min-width: 0; padding-inline: 10px; }
+.kiu-date-parts.time > input[type="time"] { grid-column: 1 / -1; }
+.kiu-date > .kiu-hint, .kiu-date > .kiu-error-text { display: block; margin-top: 6px; }
 .kiu-input-group { position: relative; }
 .kiu-input-group > input.kiu-input { padding-right: 50px; }
 .kiu-input-toggle {
@@ -384,18 +390,40 @@ details[open] > summary ~ * { animation: kiu-pop var(--t) var(--ease); }
 }
 
 /* ── sign-in screens ── */
-.kiu-auth { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
-.kiu-auth-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px var(--gutter); }
-.kiu-auth-main { width: 100%; max-width: 520px; margin: 0 auto; padding: 0 var(--gutter) 40px; }
+/* minmax(0, 1fr): without it the grid column grows to its widest child (the department row) and the page is cut off on phones */
+.kiu-auth { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; overflow-x: clip; }
+.kiu-auth-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: calc(12px + var(--safe-t)) var(--gutter) 12px; }
+.kiu-auth-top > .kiu-brand { flex: 1 1 auto; }
+.kiu-auth-top > :not(.kiu-brand) { flex: none; }
+.kiu-auth-main { width: 100%; min-width: 0; max-width: 520px; margin: 0 auto; padding: 0 var(--gutter) calc(40px + var(--safe-b)); }
 .kiu-auth-main.wide { max-width: 600px; }
 .kiu-auth .kiu-hero { margin-bottom: -26px; padding-bottom: 52px; }
 .kiu-auth .kiu-hero::after { display: none; }
-.kiu-auth-card { position: relative; border-radius: var(--radius-lg); padding: 22px; }
-.kiu-portals { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
-.kiu-portals button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); font: 650 .8rem var(--font-head); cursor: pointer; }
+.kiu-auth-card { position: relative; min-width: 0; border-radius: var(--radius-lg); padding: 22px; }
+.kiu-auth-card > *, .kiu-auth-card form > * { min-width: 0; }
+.kiu-portal-pick { display: grid; gap: 6px; min-width: 0; }
+.kiu-portal-pick > span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font: 700 .8rem var(--font-head); color: var(--text-2); }
+.kiu-portal-pick > span small { font-size: .74rem; font-weight: 500; }
+.kiu-portals { display: flex; gap: 8px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 28px 8px 2px; scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); }
+.kiu-portals button { scroll-snap-align: start; }
+.kiu-portals button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); font: 650 .8rem var(--font-head); cursor: pointer; }
 .kiu-portals button i { width: 9px; height: 9px; border-radius: 50%; background: var(--role-accent); }
 .kiu-portals button[aria-pressed="true"] { background: var(--role-tint-strong); color: var(--accent); border-color: rgba(var(--role-tint-rgb), .5); }
-@media (pointer: coarse) { .kiu-portals button { min-height: 44px; } }
+@media (min-width: 640px) { .kiu-portal-pick > span small { display: none; } }
+/* Phones: a tighter frame so the title, the explanation and every field fit without crowding or clipping */
+@media (max-width: 479px) {
+  .kiu-auth-top { gap: 8px; padding-bottom: 10px; }
+  .kiu-auth-top .kiu-brand-logo { width: 38px; height: 38px; }
+  .kiu-auth-top .kiu-brand-text strong { white-space: normal; font-size: .9rem; line-height: 1.15; }
+  .kiu-auth .kiu-hero { padding: 18px 18px 44px; border-radius: 22px; margin-bottom: -22px; }
+  .kiu-auth .kiu-hero-title { font-size: 1.4rem; }
+  .kiu-auth .kiu-hero-sub { font-size: .9rem; line-height: 1.45; }
+  .kiu-auth .kiu-hero-mark { width: 140px; height: 140px; right: -34px; bottom: -40px; opacity: .14; }
+  .kiu-auth-card { padding: 18px 16px; border-radius: 22px; }
+  .kiu-auth-card .kiu-code { font-size: .85rem; overflow-wrap: anywhere; }
+}
+@media (max-width: 359px) { .kiu-auth-top .kiu-brand-text span { display: none; } .kiu-auth .kiu-hero { padding-inline: 16px; } }
 
 /* ── face capture (vector guide + instant feedback) ── */
 .kiu-face { --face-c: #fff; width: 100%; max-width: 340px; margin-inline: auto; display: grid; gap: 8px; }

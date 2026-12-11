@@ -1,4 +1,4 @@
-import { Banner, Button, Card, ColorModeSwitcher, DataTable, Field, RoleThemePreviewer, RowActions, Skeleton, StatusChip } from '@kiu/ui';
+import { Banner, Button, Card, ColorModeSwitcher, DataTable, DateField, Field, RoleThemePreviewer, RowActions, Skeleton, StatusChip, toast } from '@kiu/ui';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
@@ -10,6 +10,23 @@ interface Semester { id: string; number: number; startsOn: string; endsOn: strin
 interface Session { id: string; code: string; startsOn: string; endsOn: string; isCurrent: boolean; semesters: Semester[] }
 
 const KINDS = ['GATE', 'LIBRARY', 'EXAM_HALL', 'LECTURE_ROOM', 'HOSTEL', 'CAFETERIA', 'LAB', 'HEALTH', 'OTHER'];
+const kindName = (k: string) => k.charAt(0) + k.slice(1).toLowerCase().replace(/_/g, ' ');
+const KIND_OPTIONS = KINDS.map((k) => ({ value: k, label: kindName(k) }));
+/** Venue codes are capitals, digits and hyphens: "lh 2" becomes "LH-2" as it is typed. */
+const venueCode = (s: string) => s.toUpperCase().replace(/[\s_]+/g, '-').replace(/[^A-Z0-9-]/g, '').slice(0, 32);
+/** Accepts 2027/2028, 2027-2028, 2027/28 or just 2027, and writes it as 2027/2028. */
+const sessionCode = (s: string) => {
+  const t = s.trim();
+  const pair = /^(\d{4})\s*[-/\s]\s*(\d{2}|\d{4})$/.exec(t);
+  if (pair) return `${pair[1]}/${pair[2]!.length === 2 ? pair[1]!.slice(0, 2) + pair[2] : pair[2]}`;
+  return /^\d{4}$/.test(t) ? `${t}/${Number(t) + 1}` : t;
+};
+const SESSION_RE = /^\d{4}\/\d{4}$/;
+const prettyDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
+/** "Still needed: …" under a form, so a greyed-out button always says why. */
+function Needs({ items, id }: { items: string[]; id: string }) {
+  return items.length ? <p className="kiu-hint" id={id} style={{ margin: 0 }} data-testid={id}>Still needed: {items.join('; ')}.</p> : null;
+}
 
 export function Settings() {
   return (
@@ -83,45 +100,63 @@ function PolicyCard() {
 
 function VenuesCard() {
   const v = useApi<Venue[]>('/settings/venues');
-  const [f, setF] = useState({ code: '', name: '', kind: 'LECTURE_ROOM', capacity: '', reason: '' });
+  const blank = { code: '', name: '', kind: 'LECTURE_ROOM', capacity: '', opensAt: '', closesAt: '', reason: '' };
+  const [f, setF] = useState(blank);
   const [vEdit, setVEdit] = useState<Venue | null>(null);
   const [vDel, setVDel] = useState<Venue | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const needs = [
+    f.code.length < 2 && 'a code of 2+ letters or digits (e.g. LH-2)',
+    f.name.trim().length < 2 && 'a name',
+    !!f.capacity && !(Number(f.capacity) >= 1) && 'a capacity of 1 or more, or leave it empty',
+    !!f.opensAt !== !!f.closesAt && 'both opening and closing times, or neither',
+    !!f.opensAt && !!f.closesAt && f.opensAt >= f.closesAt && 'a closing time after the opening time',
+    f.reason.trim().length < 5 && 'a reason of 5+ characters',
+  ].filter((x): x is string => !!x);
   const add = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { await api('POST', '/settings/venues', { code: f.code.trim().toUpperCase(), name: f.name.trim(), kind: f.kind, ...(f.capacity ? { capacity: Number(f.capacity) } : {}), reason: f.reason }); setF({ ...f, code: '', name: '', capacity: '', reason: '' }); v.reload(); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+    try {
+      await api('POST', '/settings/venues', { code: f.code, name: f.name.trim(), kind: f.kind, ...(f.capacity ? { capacity: Number(f.capacity) } : {}), ...(f.opensAt ? { opensAt: f.opensAt, closesAt: f.closesAt } : {}), reason: f.reason.trim() });
+      toast(`Venue ${f.code} added`); setF({ ...blank, kind: f.kind }); v.reload();
+    } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
   return (
     <Card className="kiu-stack">
       <h2>Venues</h2>
-      <form className="kiu-stack" onSubmit={add}>
-        <div className="kiu-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 110px' }}><Field id="v-code" label="Code" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="LH-2" /></div>
-          <div style={{ flex: '2 1 160px' }}><Field id="v-name" label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-          <div className="kiu-field" style={{ flex: '1 1 150px' }}><label htmlFor="v-kind">Kind</label><select id="v-kind" className="kiu-input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{KINDS.map((k) => <option key={k} value={k}>{k.replace('_', ' ')}</option>)}</select></div>
-          <div style={{ flex: '1 1 90px' }}><Field id="v-cap" label="Capacity" inputMode="numeric" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} /></div>
+      <p className="muted" style={{ margin: 0 }}>Places where cards are checked. Each reader is installed at one venue. With opening hours set, cards are refused there outside those hours (examinations follow their own timetable).</p>
+      <form className="kiu-stack" onSubmit={add} aria-describedby="venue-needs">
+        <div className="kiu-row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 110px' }}><Field id="v-code" label="Code" value={f.code} onChange={(e) => setF({ ...f, code: venueCode(e.target.value) })} placeholder="LH-2" autoCapitalize="characters" /></div>
+          <div style={{ flex: '2 1 180px' }}><Field id="v-name" label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Lecture Hall 2" /></div>
+          <div className="kiu-field" style={{ flex: '1 1 150px' }}><label htmlFor="v-kind">Kind</label><select id="v-kind" className="kiu-input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{KIND_OPTIONS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></div>
+          <div style={{ flex: '1 1 100px' }}><Field id="v-cap" label="Capacity" inputMode="numeric" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value.replace(/\D/g, '') })} placeholder="Optional" /></div>
         </div>
-        <div className="kiu-row" style={{ alignItems: 'flex-end' }}>
-          <div style={{ flex: '1 1 240px' }}><Field id="v-reason" label="Reason (audited)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></div>
-          <Button type="submit" disabled={busy || !f.code.trim() || f.name.trim().length < 2 || f.reason.trim().length < 5} data-testid="venue-add">{busy ? 'Saving…' : 'Add venue'}</Button>
+        <div className="kiu-row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 130px' }}><Field id="v-opens" label="Opens (optional)" type="time" value={f.opensAt} onChange={(e) => setF({ ...f, opensAt: e.target.value })} /></div>
+          <div style={{ flex: '1 1 130px' }}><Field id="v-closes" label="Closes (optional)" type="time" value={f.closesAt} onChange={(e) => setF({ ...f, closesAt: e.target.value })} /></div>
+          <div style={{ flex: '3 1 240px' }}><Field id="v-reason" label="Reason (audited)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="e.g. New lecture block opened" /></div>
         </div>
+        <Needs id="venue-needs" items={needs} />
+        <div className="kiu-row"><Button type="submit" disabled={busy || needs.length > 0} data-testid="venue-add">{busy ? 'Saving…' : 'Add venue'}</Button></div>
       </form>
       {err && <Banner tone="deny">{err}</Banner>}
       {v.error && <Banner tone="deny">{v.error}</Banner>}
       {v.loading && !v.data ? <Skeleton h={100} /> : (
-        <DataTable testId="venues" rows={v.data ?? []} empty="No venues." columns={[
+        <DataTable testId="venues" rows={v.data ?? []} empty="No venues yet. Add the first one above." columns={[
           { key: 'c', header: 'Code', render: (x) => <span className="mono">{x.code}</span> },
           { key: 'n', header: 'Name', render: (x) => x.name },
-          { key: 'k', header: 'Kind', render: (x) => x.kind.replace('_', ' ') },
+          { key: 'k', header: 'Kind', render: (x) => kindName(x.kind) },
+          { key: 'h', header: 'Hours', render: (x) => x.opensAt && x.closesAt ? `${x.opensAt}–${x.closesAt}` : 'Always open' },
           { key: 'cap', header: 'Capacity', render: (x) => x.capacity ?? '—' },
           { key: 'r', header: 'Readers', render: (x) => x.readers },
           { key: 'a', header: 'Actions', className: 'actions', render: (x) => <RowActions label={`Actions for venue ${x.code}`} actions={recordActions({ onEdit: () => setVEdit(x), onDelete: () => setVDel(x), editLabel: 'Edit / rename' })} /> },
         ]} />
       )}
       {vEdit && <EditModal title={`Edit venue ${vEdit.code}`} onClose={() => setVEdit(null)}
-        fields={[{ key: 'name', label: 'Name', required: true }, { key: 'capacity', label: 'Capacity', type: 'number' }, { key: 'opensAt', label: 'Opens', type: 'time' }, { key: 'closesAt', label: 'Closes', type: 'time' }]}
-        initial={{ name: vEdit.name, capacity: vEdit.capacity == null ? '' : String(vEdit.capacity), opensAt: vEdit.opensAt ?? '', closesAt: vEdit.closesAt ?? '' }}
+        intro={<p className="muted" style={{ margin: 0 }}>The code stays the same because readers and timetables refer to it. Leave both times empty for a venue that is always open.</p>}
+        fields={[{ key: 'name', label: 'Name', required: true }, { key: 'kind', label: 'Kind', type: 'select', options: KIND_OPTIONS }, { key: 'capacity', label: 'Capacity', type: 'number' }, { key: 'opensAt', label: 'Opens', type: 'time' }, { key: 'closesAt', label: 'Closes', type: 'time' }]}
+        initial={{ name: vEdit.name, kind: vEdit.kind, capacity: vEdit.capacity == null ? '' : String(vEdit.capacity), opensAt: vEdit.opensAt ?? '', closesAt: vEdit.closesAt ?? '' }}
         onSave={async (changed, reason) => {
           const body = Object.fromEntries(Object.entries(changed).filter(([, x]) => x !== ''));
           await api('PATCH', `/settings/venues/${encodeURIComponent(vEdit.code)}`, { ...body, ...(body.capacity ? { capacity: Number(body.capacity) } : {}), reason }); v.reload();
@@ -132,58 +167,107 @@ function VenuesCard() {
   );
 }
 
+type CalendarTarget =
+  | { kind: 'current'; sem: Semester; session: string }
+  | { kind: 'add-semester'; session: Session }
+  | { kind: 'edit-semester'; sem: Semester; session: Session }
+  | { kind: 'delete-semester'; sem: Semester; session: Session }
+  | { kind: 'edit-session'; session: Session }
+  | { kind: 'delete-session'; session: Session };
+
+const SEMESTER_NUMBERS = [{ value: '1', label: 'Semester 1' }, { value: '2', label: 'Semester 2' }, { value: '3', label: 'Semester 3 (recess term)' }];
+
 function CalendarCard() {
   const s = useApi<Session[]>('/settings/sessions');
-  const [f, setF] = useState({ code: '', startsOn: '', endsOn: '', reason: '' });
+  const blank = { code: '', startsOn: '', endsOn: '', reason: '' };
+  const [f, setF] = useState(blank);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [target, setTarget] = useState<{ kind: 'current'; sem: Semester; session: string } | { kind: 'semester'; session: Session } | null>(null);
-  const [sem, setSem] = useState({ number: '1', startsOn: '', endsOn: '' });
+  const [target, setTarget] = useState<CalendarTarget | null>(null);
+  const close = () => setTarget(null);
+  const code = sessionCode(f.code);
+  const needs = [
+    !SESSION_RE.test(code) && 'the session years, e.g. 2027/2028',
+    !f.startsOn && 'a complete start date',
+    !f.endsOn && 'a complete end date',
+    !!f.startsOn && !!f.endsOn && f.endsOn <= f.startsOn && 'an end date after the start date',
+    f.reason.trim().length < 5 && 'a reason of 5+ characters',
+  ].filter((x): x is string => !!x);
   const add = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { await api('POST', '/settings/sessions', f); setF({ code: '', startsOn: '', endsOn: '', reason: '' }); s.reload(); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+    try { await api('POST', '/settings/sessions', { ...f, code, reason: f.reason.trim() }); toast(`Session ${code} added. Now add its semesters.`); setF(blank); s.reload(); } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
   };
   return (
     <Card className="kiu-stack">
       <h2>Academic calendar</h2>
-      <p className="muted" style={{ margin: 0 }}>The <strong>current semester</strong> drives eligibility, registration and examination scheduling. Switching it affects every scan from that moment.</p>
-      <form className="kiu-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }} onSubmit={add}>
-        <div style={{ flex: '1 1 120px' }}><Field id="s-code" label="Session" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="2027/2028" /></div>
-        <div className="kiu-field" style={{ flex: '1 1 150px' }}><label htmlFor="s-from">Starts</label><input id="s-from" className="kiu-input" type="date" value={f.startsOn} onChange={(e) => setF({ ...f, startsOn: e.target.value })} /></div>
-        <div className="kiu-field" style={{ flex: '1 1 150px' }}><label htmlFor="s-to">Ends</label><input id="s-to" className="kiu-input" type="date" value={f.endsOn} onChange={(e) => setF({ ...f, endsOn: e.target.value })} /></div>
-        <div style={{ flex: '2 1 200px' }}><Field id="s-reason" label="Reason (audited)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></div>
-        <Button type="submit" disabled={busy || !/^\d{4}\/\d{4}$/.test(f.code) || !f.startsOn || !f.endsOn || f.reason.trim().length < 5} data-testid="session-add">Add session</Button>
+      <p className="muted" style={{ margin: 0 }}>Add an academic session (year), then its semesters. The <strong>current semester</strong> drives eligibility, registration and examination scheduling; switching it affects every scan from that moment. Use <strong>Edit</strong> to correct a mistake.</p>
+      <form className="kiu-stack" onSubmit={add} aria-describedby="session-needs">
+        <div className="kiu-row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 150px' }}><Field id="s-code" label="Session" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} onBlur={() => setF((cur) => ({ ...cur, code: sessionCode(cur.code) }))} placeholder="2027/2028" hint="Two years, e.g. 2027/2028" /></div>
+          <div style={{ flex: '2 1 250px' }}><DateField id="s-from" label="Starts" value={f.startsOn} onChange={(x) => setF((cur) => ({ ...cur, startsOn: x }))} /></div>
+          <div style={{ flex: '2 1 250px' }}><DateField id="s-to" label="Ends" value={f.endsOn} onChange={(x) => setF((cur) => ({ ...cur, endsOn: x }))} /></div>
+        </div>
+        <Field id="s-reason" label="Reason (audited)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="e.g. Senate approved the 2027/2028 calendar" />
+        <Needs id="session-needs" items={needs} />
+        <div className="kiu-row"><Button type="submit" disabled={busy || needs.length > 0} data-testid="session-add">{busy ? 'Saving…' : 'Add session'}</Button></div>
       </form>
       {err && <Banner tone="deny">{err}</Banner>}
+      {s.error && <Banner tone="deny">{s.error}</Banner>}
       {s.loading && !s.data ? <Skeleton h={100} /> : (
         <div className="kiu-stack" data-testid="sessions">
+          {(s.data ?? []).length === 0 && <p className="muted">No academic sessions yet.</p>}
           {(s.data ?? []).map((x) => (
-            <div key={x.id} className="kiu-stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-              <div className="kiu-row" style={{ justifyContent: 'space-between' }}>
-                <strong>{x.code} <span className="muted">{x.startsOn} → {x.endsOn}</span> {x.isCurrent && <StatusChip tone="grant">Current</StatusChip>}</strong>
-                <Button variant="secondary" onClick={() => { setSem({ number: String(x.semesters.length + 1), startsOn: '', endsOn: '' }); setTarget({ kind: 'semester', session: x }); }}>Add semester</Button>
+            <div key={x.id} className="kiu-stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }} data-testid={`session-${x.code}`}>
+              <div className="kiu-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ minWidth: 0 }}>
+                  <strong>{x.code}</strong> {x.isCurrent && <StatusChip tone="grant">Current</StatusChip>}
+                  <div className="muted">{prettyDate(x.startsOn)} to {prettyDate(x.endsOn)}</div>
+                </div>
+                <div className="kiu-row" style={{ gap: 8 }}>
+                  <Button variant="secondary" onClick={() => setTarget({ kind: 'add-semester', session: x })} data-testid={`add-semester-${x.code}`}>Add semester</Button>
+                  <RowActions label={`Actions for session ${x.code}`} actions={recordActions({ onEdit: () => setTarget({ kind: 'edit-session', session: x }), onDelete: () => setTarget({ kind: 'delete-session', session: x }), editLabel: 'Edit session' })} />
+                </div>
               </div>
-              <DataTable rows={x.semesters} empty="No semesters yet." columns={[
-                { key: 'n', header: 'Semester', render: (m) => m.number },
-                { key: 'd', header: 'Dates', render: (m) => `${m.startsOn} → ${m.endsOn}` },
-                { key: 'c', header: 'Status', render: (m) => m.isCurrent ? <StatusChip tone="grant">Current</StatusChip> : null },
-                { key: 'a', header: 'Actions', render: (m) => m.isCurrent ? null : <Button variant="secondary" onClick={() => setTarget({ kind: 'current', sem: m, session: x.code })} data-testid={`make-current-${x.code}-${m.number}`}>Make current</Button> },
+              <DataTable rows={x.semesters} empty="No semesters yet. Press Add semester." columns={[
+                { key: 'n', header: 'Semester', render: (m) => `Semester ${m.number}` },
+                { key: 'd', header: 'Dates', render: (m) => `${prettyDate(m.startsOn)} to ${prettyDate(m.endsOn)}` },
+                { key: 'c', header: 'Status', render: (m) => m.isCurrent ? <StatusChip tone="grant">Current</StatusChip> : <Button variant="secondary" onClick={() => setTarget({ kind: 'current', sem: m, session: x.code })} data-testid={`make-current-${x.code}-${m.number}`}>Make current</Button> },
+                { key: 'a', header: 'Actions', className: 'actions', render: (m) => <RowActions label={`Actions for ${x.code} semester ${m.number}`} actions={recordActions({ onEdit: () => setTarget({ kind: 'edit-semester', sem: m, session: x }), onDelete: () => setTarget({ kind: 'delete-semester', sem: m, session: x }), editLabel: 'Edit dates' })} /> },
               ]} />
             </div>
           ))}
         </div>
       )}
       {target?.kind === 'current' && <ReasonModal title="Switch current semester" intro={`Make ${target.session} semester ${target.sem.number} the current semester? Eligibility and scheduling use it immediately.`} confirmLabel="Make current"
-        onClose={() => setTarget(null)} onConfirm={async (reason) => { await api('POST', `/settings/semesters/${target.sem.id}/make-current`, { reason }); s.reload(); }} />}
-      {target?.kind === 'semester' && (
-        <ReasonModal title={`Add semester to ${target.session.code}`} confirmLabel="Add semester" onClose={() => setTarget(null)}
-          intro={<div className="kiu-stack">
-            <Field id="m-num" label="Semester number (1–3)" inputMode="numeric" value={sem.number} onChange={(e) => setSem({ ...sem, number: e.target.value })} />
-            <div className="kiu-field"><label htmlFor="m-from">Starts</label><input id="m-from" className="kiu-input" type="date" value={sem.startsOn} onChange={(e) => setSem({ ...sem, startsOn: e.target.value })} /></div>
-            <div className="kiu-field"><label htmlFor="m-to">Ends</label><input id="m-to" className="kiu-input" type="date" value={sem.endsOn} onChange={(e) => setSem({ ...sem, endsOn: e.target.value })} /></div>
-          </div>}
-          onConfirm={async (reason) => { await api('POST', `/settings/sessions/${target.session.id}/semesters`, { number: Number(sem.number), startsOn: sem.startsOn, endsOn: sem.endsOn, reason }); s.reload(); }} />
+        onClose={close} onConfirm={async (reason) => { await api('POST', `/settings/semesters/${target.sem.id}/make-current`, { reason }); s.reload(); }} />}
+      {target?.kind === 'add-semester' && (
+        <EditModal title={`Add a semester to ${target.session.code}`} saveLabel="Add semester" onClose={close}
+          intro={<p className="muted" style={{ margin: 0 }}>It must fall between {prettyDate(target.session.startsOn)} and {prettyDate(target.session.endsOn)} and not overlap another semester.</p>}
+          fields={[{ key: 'number', label: 'Semester', type: 'select', options: SEMESTER_NUMBERS, required: true }, { key: 'startsOn', label: 'Starts', type: 'date', required: true }, { key: 'endsOn', label: 'Ends', type: 'date', required: true }]}
+          initial={{ number: String(Math.min(3, target.session.semesters.length + 1)), startsOn: '', endsOn: '' }}
+          onSave={async (changed, reason) => {
+            // only fields that differ from the starting values arrive in `changed`; the suggested number may be untouched
+            const number = Number(changed.number ?? Math.min(3, target.session.semesters.length + 1));
+            await api('POST', `/settings/sessions/${target.session.id}/semesters`, { number, startsOn: changed.startsOn, endsOn: changed.endsOn, reason }); s.reload();
+          }} />
       )}
+      {target?.kind === 'edit-semester' && (
+        <EditModal title={`Edit ${target.session.code} semester ${target.sem.number}`} onClose={close}
+          intro={<p className="muted" style={{ margin: 0 }}>It must stay between {prettyDate(target.session.startsOn)} and {prettyDate(target.session.endsOn)}.</p>}
+          fields={[{ key: 'number', label: 'Semester', type: 'select', options: SEMESTER_NUMBERS, required: true }, { key: 'startsOn', label: 'Starts', type: 'date', required: true }, { key: 'endsOn', label: 'Ends', type: 'date', required: true }]}
+          initial={{ number: String(target.sem.number), startsOn: target.sem.startsOn, endsOn: target.sem.endsOn }}
+          onSave={async (changed, reason) => { await api('PATCH', `/settings/semesters/${target.sem.id}`, { ...changed, ...(changed.number ? { number: Number(changed.number) } : {}), reason }); s.reload(); }} />
+      )}
+      {target?.kind === 'edit-session' && (
+        <EditModal title={`Edit session ${target.session.code}`} onClose={close}
+          fields={[{ key: 'code', label: 'Session', required: true, hint: 'Two years, e.g. 2027/2028' }, { key: 'startsOn', label: 'Starts', type: 'date', required: true }, { key: 'endsOn', label: 'Ends', type: 'date', required: true }]}
+          initial={{ code: target.session.code, startsOn: target.session.startsOn, endsOn: target.session.endsOn }}
+          onSave={async (changed, reason) => { await api('PATCH', `/settings/sessions/${target.session.id}`, { ...changed, ...(changed.code ? { code: sessionCode(changed.code) } : {}), reason }); s.reload(); }} />
+      )}
+      {target?.kind === 'delete-semester' && <DeleteModal what="semester" name={`${target.session.code} semester ${target.sem.number}`} saferLabel="Edit dates instead" onSafer={() => setTarget({ kind: 'edit-semester', sem: target.sem, session: target.session })} onClose={close}
+        onConfirm={async (reason) => { await api('POST', `/settings/semesters/${target.sem.id}/remove`, { reason }); s.reload(); }} />}
+      {target?.kind === 'delete-session' && <DeleteModal what="academic session" name={target.session.code} saferLabel="Edit instead" onSafer={() => setTarget({ kind: 'edit-session', session: target.session })} onClose={close}
+        onConfirm={async (reason) => { await api('POST', `/settings/sessions/${target.session.id}/remove`, { reason }); s.reload(); }} />}
     </Card>
   );
 }

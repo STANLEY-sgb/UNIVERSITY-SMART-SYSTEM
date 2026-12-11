@@ -1,4 +1,4 @@
-import { Banner, Button, Field, Modal, RoleHero, RolePill, TextArea, roleSlugFor, toast, type RowAction, type Tone } from '@kiu/ui';
+import { Banner, Button, DateField, Field, Modal, RoleHero, RolePill, TextArea, roleSlugFor, toast, type RowAction, type Tone } from '@kiu/ui';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
@@ -95,7 +95,9 @@ export function EditModal({ title, intro, fields, initial, onClose, onSave, save
         try { await onSave(changed, reason.trim()); toast('Changes saved successfully'); onClose(); } catch (x) { setErr(errText(x)); setBusy(false); }
       }}>
         {intro && <div>{intro}</div>}
-        {fields.map((f) => f.type === 'select' ? (
+        {fields.map((f) => f.type === 'date' || f.type === 'datetime-local' ? (
+          <DateField key={f.key} id={`edit-${f.key}`} label={f.label} hint={f.hint} withTime={f.type === 'datetime-local'} value={values[f.key] ?? ''} onChange={(v) => setValues((cur) => ({ ...cur, [f.key]: v }))} />
+        ) : f.type === 'select' ? (
           <div key={f.key} className="kiu-field">
             <label htmlFor={`edit-${f.key}`}>{f.label}</label>
             <select id={`edit-${f.key}`} className="kiu-input" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>

@@ -1,5 +1,5 @@
 import { CheckCircle2, Clock, Eye, EyeOff, Info, ShieldAlert, XCircle } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -37,6 +37,61 @@ export function Field({ label, hint, error, id, ...rest }: { label: string; hint
       {hint && !error && <span id={`${id}-hint`} className="kiu-hint">{hint}</span>}
       {error && <span id={`${id}-err`} className="kiu-error-text" role="alert">{error}</span>}
     </div>
+  );
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+type DateParts = { d: string; m: string; y: string; t: string };
+const splitDate = (v: string): DateParts => {
+  const x = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/.exec(v ?? '');
+  return x ? { d: String(Number(x[3])), m: String(Number(x[2])), y: x[1]!, t: x[4] ?? '' } : { d: '', m: '', y: '', t: '' };
+};
+/** 'YYYY-MM-DD' (or 'YYYY-MM-DDTHH:MM'), or '' while incomplete; null when every part is filled but the date does not exist. */
+const joinDate = (p: DateParts, withTime: boolean): string | null => {
+  const d = Number(p.d), m = Number(p.m), y = Number(p.y);
+  if (!p.d || !p.m || !/^\d{4}$/.test(p.y) || (withTime && !p.t)) return '';
+  const at = new Date(Date.UTC(y, m - 1, d));
+  if (!d || at.getUTCDate() !== d || at.getUTCMonth() !== m - 1) return null;
+  const date = `${p.y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return withTime ? `${date}T${p.t}` : date;
+};
+
+/**
+ * A date typed as Day, Month and Year in separate boxes. Nothing jumps between boxes on its own and the order is the
+ * same on every device and language setting, unlike the browser's date box. `value`/`onChange` use 'YYYY-MM-DD'
+ * ('YYYY-MM-DDTHH:MM' with `withTime`), and '' until the date is complete and real.
+ */
+export function DateField({ id, label, value, onChange, hint, error, withTime }: { id: string; label: string; value: string; onChange: (v: string) => void; hint?: string; error?: string | null; withTime?: boolean }) {
+  const [parts, setParts] = useState(() => splitDate(value));
+  // follow changes made outside (a form reset, a dialog's starting value) without disturbing what is being typed
+  useEffect(() => { if (value !== (joinDate(parts, !!withTime) ?? '')) setParts(splitDate(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: keyof DateParts, v: string) => {
+    const next = { ...parts, [k]: v };
+    setParts(next);
+    const j = joinDate(next, !!withTime) ?? '';
+    if (j !== value) onChange(j);
+  };
+  const joined = joinDate(parts, !!withTime);
+  const problem = error ?? (joined === null ? 'That date does not exist. Check the day and the month.' : null);
+  const shown = joined ? new Date(`${joined.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (withTime ? ` at ${parts.t}` : '') : null;
+  const note = problem ? `${id}-err` : `${id}-note`;
+  return (
+    <fieldset className="kiu-field kiu-date" data-testid={id}>
+      <legend>{label}</legend>
+      <div className={cx('kiu-date-parts', withTime && 'time')}>
+        <input id={id} className="kiu-input" aria-label={`${label}: day`} aria-describedby={note} aria-invalid={problem ? true : undefined} inputMode="numeric" autoComplete="off" placeholder="Day" maxLength={2}
+          value={parts.d} onChange={(e) => set('d', e.target.value.replace(/\D/g, '').slice(0, 2))} />
+        <select className="kiu-input" aria-label={`${label}: month`} aria-invalid={problem ? true : undefined} value={parts.m} onChange={(e) => set('m', e.target.value)}>
+          <option value="">Month</option>
+          {MONTHS.map((n, i) => <option key={n} value={String(i + 1)}>{n}</option>)}
+        </select>
+        <input className="kiu-input" aria-label={`${label}: year`} aria-invalid={problem ? true : undefined} inputMode="numeric" autoComplete="off" placeholder="Year" maxLength={4}
+          value={parts.y} onChange={(e) => set('y', e.target.value.replace(/\D/g, '').slice(0, 4))} />
+        {withTime && <input className="kiu-input" type="time" aria-label={`${label}: time`} value={parts.t} onChange={(e) => set('t', e.target.value)} />}
+      </div>
+      {problem ? <span id={`${id}-err`} className="kiu-error-text" role="alert">{problem}</span>
+        : <span id={`${id}-note`} className="kiu-hint">{shown ?? hint ?? (withTime ? 'Day, month, year and time' : 'Day, month and year, e.g. 1 August 2027')}</span>}
+    </fieldset>
   );
 }
 

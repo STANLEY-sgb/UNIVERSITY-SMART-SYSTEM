@@ -130,7 +130,9 @@ Every call needs `{reason}` (5–300 chars), runs in one transaction with an aud
 | `PATCH /lectures/:id` | `registry.manage` | `venueCode, dayOfWeek, startsAt, endsAt` (HH:MM); room clash → 409 |
 | `PATCH /exams/sessions/:id` | `exams.manage` | `venueCode` (exam hall), `startsAt, endsAt` (ISO); refused once attendance exists; entry window shifts with it; new hall clears seats |
 | `PATCH /hostels/:code` · `POST /hostels/:code/remove` | `hostel.manage` | `name, capacity` (renames its door venue) · never had an allocation |
-| `PATCH /settings/venues/:code` · `POST /settings/venues/:code/remove` | `settings.manage` | `name, capacity, opensAt, closesAt` · no readers, exams, lectures, hostel or access logs |
+| `PATCH /settings/venues/:code` · `POST /settings/venues/:code/remove` | `settings.manage` | `name, kind, capacity, opensAt, closesAt` · no readers, exams, lectures, hostel or access logs. With both hours set, every non-EXAM scan at the venue outside them is DENY `OUTSIDE_TIME_WINDOW` |
+| `PATCH /settings/sessions/:id` · `POST /settings/sessions/:id/remove` | `settings.manage` | `{code?, startsOn?, endsOn?, reason}`; 409 `INVALID_DATES` / `SESSION_EXISTS` / `OUTSIDE_SESSION` (a semester would fall outside) / `NOTHING_TO_CHANGE` · remove: not current, no semesters (409 `IN_USE`) |
+| `PATCH /settings/semesters/:id` · `POST /settings/semesters/:id/remove` | `settings.manage` | `{number?, startsOn?, endsOn?, reason}`; same checks as adding (`OUTSIDE_SESSION`, `SEMESTER_EXISTS`, `SEMESTER_OVERLAP`) · remove: not current, no enrolments, exams or status records (409 `IN_USE`) |
 | `PATCH /library/loans/:id` | `library.manage` | `itemRef, title, dueAt`; recomputes OVERDUE and the student's overdue count |
 
 ## University services ✅ (Finance, Registry, Library) · Phase 7

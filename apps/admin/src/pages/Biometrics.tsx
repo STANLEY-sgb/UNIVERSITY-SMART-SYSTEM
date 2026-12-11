@@ -1,4 +1,4 @@
-import { Banner, Button, Card, DataTable, FaceCapture, Field, Pager, Skeleton, StatusChip, type FaceCaptureHandle, type FaceState } from '@kiu/ui';
+import { Banner, Button, Card, DataTable, FaceCapture, Field, Pager, Skeleton, StatusChip, type FaceCaptureHandle, type FaceState, DateField } from '@kiu/ui';
 import { useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { can, type Me } from '../lib/auth';
@@ -158,7 +158,7 @@ export function Biometrics({ me }: { me: Me }) {
                     <Button variant="secondary" disabled={policyBusy || policyReason.trim().length < 5 || !(Number(threshold) >= 0.5 && Number(threshold) <= 0.99)} onClick={() => void savePolicy({ matchThreshold: Number(threshold) })}>Set threshold</Button>
                   </div>
                   <div className="kiu-row" style={{ alignItems: 'flex-end' }}>
-                    <div className="kiu-field" style={{ flex: '1 1 170px' }}><label htmlFor="pol-date">Enforce from (date)</label><input id="pol-date" className="kiu-input" type="date" value={enforceDate} onChange={(e) => setEnforceDate(e.target.value)} /></div>
+                    <div style={{ flex: '1 1 260px' }}><DateField id="pol-date" label="Enforce from (date)" value={enforceDate} onChange={setEnforceDate} /></div>
                     <Button variant="secondary" disabled={policyBusy || policyReason.trim().length < 5 || !enforceDate} onClick={() => void savePolicy({ enforceFrom: enforceDate })} data-testid="face-enforce-set">Set date</Button>
                     <Button variant="secondary" disabled={policyBusy || policyReason.trim().length < 5 || !policy.data.ENFORCE_FROM} onClick={() => void savePolicy({ enforceFrom: null })}>Clear date</Button>
                   </div>

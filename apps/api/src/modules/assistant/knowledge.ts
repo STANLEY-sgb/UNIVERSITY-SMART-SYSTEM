@@ -51,7 +51,7 @@ STUDENT_SUSPENDED: the student account is suspended -> Dean of Students / Regist
 LIBRARY_OVERDUE / LIBRARY_FINES: overdue items or fines above the limit -> Library.
 HOSTEL_NOT_ASSIGNED: no room in this hostel -> Hostel Warden. HOSTEL_FEES_UNPAID -> Finance Office / Hostel Warden.
 NO_MEAL_PLAN -> Finance Office / Cafeteria. MEAL_ALREADY_CLAIMED: one meal per sitting.
-WRONG_VENUE: wrong exam room -> check the timetable. OUTSIDE_TIME_WINDOW: too early or too late for this session.
+WRONG_VENUE: wrong exam room -> check the timetable. OUTSIDE_TIME_WINDOW: too early or too late for this session, or the venue is closed (outside the opening hours set in Settings -> Venues).
 CARD_BLOCKED / CARD_LOST / CARD_EXPIRED / CARD_REVOKED: card not usable -> Card office.
 CREDENTIAL_INVALID / CREDENTIAL_EXPIRED / NONCE_REPLAY: the QR code was old, copied or already used -> refresh My card and show the live code.
 ANTI_PASSBACK: same gate direction twice -> use the other direction. DIRECTION_REQUIRED: reader must choose ENTRY or EXIT.
@@ -112,7 +112,7 @@ Timetable: lectures (course, room, times); lecture readers admit only enrolled s
 Face verification (prototype): notice, enrol, pending list, exemptions, enforcement date.
 Overrides: after a rule-based refusal a trusted officer may admit a student with a written reason. Lost cards, suspended accounts and missing face enrolment can never be overridden.
 Examinations: schedule a paper, allocate seats, attendance, cancel with a reason.
-Settings: academic calendar (current semester), venues, policy values.
+Settings: academic calendar (sessions and semesters: add, Edit dates or Delete from the row menu; Make current), venues (code, name, kind, capacity, optional opening hours; cards are refused outside the hours), policy values. Dates are typed as Day, Month and Year boxes.
 Data imports: bulk CSV/Excel for students, enrolments, finance, library, hostels (for very large batches; the Finance and Cards batch buttons are quicker for clearing or issuing by registration number).
 Reports: date range, decisions per day/service, top denial reasons, busiest readers, office reports, Download CSV (audited).
 Access logs: every scan, filter by registration number. Alerts: security alerts (lost card used, replayed code, suspicious reader), Acknowledge with a note.

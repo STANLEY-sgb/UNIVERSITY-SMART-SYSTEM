@@ -1,6 +1,6 @@
 import { Harness, bearer, startHarness } from './harness';
 import { seedDemo } from '../seed/demo';
-import { adminToken, staffToken } from './access-fixtures';
+import { adminToken, makeCard, makeStudent, provisionReader, staffToken, verify } from './access-fixtures';
 
 describe('institutional settings: policy, venues, academic calendar (e2e, real PostgreSQL)', () => {
   let h: Harness;
@@ -59,6 +59,63 @@ describe('institutional settings: policy, venues, academic calendar (e2e, real P
       expect(list.find((v: { code: string }) => v.code === code)).toMatchObject({ name: 'Renamed room', capacity: 55, kind: 'LAB', readers: 0 });
       const a = await h.prisma.auditTrail.findFirstOrThrow({ where: { action: 'settings.venue_edited' }, orderBy: { seq: 'desc' } });
       expect(a.before).toMatchObject({ name: 'Test room', capacity: 40 });
+    });
+  });
+
+  describe('venue kind and opening hours', () => {
+    it('can change a venue kind, and a card is refused at a venue outside its opening hours', async () => {
+      const code = `HR-${Date.now() % 100000}${n++}`;
+      await call('post', '/venues', admin, { code, name: 'Hours room', kind: 'OTHER', reason: 'Test venue' }).expect(201);
+      await call('patch', `/venues/${code}`, admin, { kind: 'POOL', reason: 'Wrong kind' }).expect(400);
+      await call('patch', `/venues/${code}`, admin, { kind: 'GATE', reason: 'It is a gate' }).expect(200);
+      expect((await call('get', '/venues', admin).expect(200)).body.find((v: { code: string }) => v.code === code).kind).toBe('GATE');
+
+      const gate = await provisionReader(h, admin, 'GATE', code);
+      const s = await makeStudent(h.prisma); const c = await makeCard(h.prisma, s.id);
+      expect((await verify(h, gate, c.qr()).expect(200)).body.decision).toBe('GRANT'); // no hours: always open
+
+      // a one-minute window that has already passed today (or, just after midnight, one later today)
+      const t = new Date(); const m = t.getHours() * 60 + t.getMinutes();
+      const hhmm = (x: number) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+      const [o, cl] = m >= 2 ? [0, 1] : [m + 2 > 1438 ? 1438 : m + 2, Math.min(m + 3, 1439)];
+      await call('patch', `/venues/${code}`, admin, { opensAt: hhmm(o), closesAt: hhmm(cl), reason: 'Short hours' }).expect(200);
+      const closed = (await verify(h, gate, c.qr()).expect(200)).body;
+      expect(closed).toMatchObject({ decision: 'DENY', reason_code: 'OUTSIDE_TIME_WINDOW' });
+      expect(closed.message).toContain('Hours room is closed now');
+
+      await call('patch', `/venues/${code}`, admin, { opensAt: '00:00', closesAt: '23:59', reason: 'Open all day' }).expect(200);
+      if (m < 1439) expect((await verify(h, gate, c.qr()).expect(200)).body.decision).toBe('GRANT');
+    });
+  });
+
+  describe('academic calendar corrections', () => {
+    it('edits and deletes sessions and semesters, with the same date checks, refusing deletes that would lose history', async () => {
+      const s = (await call('post', '/sessions', admin, { code: '2045/2046', startsOn: '2045-08-01', endsOn: '2046-07-31', reason: 'Plan ahead' }).expect(201)).body.id as string;
+      const m1 = (await call('post', `/sessions/${s}/semesters`, admin, { number: 1, startsOn: '2045-08-10', endsOn: '2045-12-15', reason: 'Semester 1' }).expect(201)).body.id as string;
+      const m2 = (await call('post', `/sessions/${s}/semesters`, admin, { number: 2, startsOn: '2046-01-10', endsOn: '2046-05-15', reason: 'Semester 2' }).expect(201)).body.id as string;
+
+      await call('patch', `/semesters/${m1}`, registry, { endsOn: '2045-12-20', reason: 'Typo fix' }).expect(403);
+      expect((await call('patch', `/semesters/${m1}`, admin, { endsOn: '2045-12-15', reason: 'Same dates' }).expect(409)).body.code).toBe('NOTHING_TO_CHANGE');
+      expect((await call('patch', `/semesters/${m1}`, admin, { endsOn: '2046-02-01', reason: 'Too long' }).expect(409)).body.code).toBe('SEMESTER_OVERLAP');
+      expect((await call('patch', `/semesters/${m1}`, admin, { startsOn: '2045-07-01', reason: 'Too early' }).expect(409)).body.code).toBe('OUTSIDE_SESSION');
+      expect((await call('patch', `/semesters/${m1}`, admin, { number: 2, reason: 'Clash' }).expect(409)).body.code).toBe('SEMESTER_EXISTS');
+      await call('patch', `/semesters/${m1}`, admin, { startsOn: '2045-08-15', endsOn: '2045-12-22', reason: 'Senate moved the dates' }).expect(200);
+
+      expect((await call('patch', `/sessions/${s}`, admin, { endsOn: '2046-03-01', reason: 'Shorter year' }).expect(409)).body.code).toBe('OUTSIDE_SESSION');
+      expect((await call('patch', `/sessions/${s}`, admin, { code: '2026/2027', reason: 'Clash' }).expect(409)).body.code).toBe('SESSION_EXISTS');
+      await call('patch', `/sessions/${s}`, admin, { code: '2045/2047', endsOn: '2046-08-31', reason: 'Typo in the year' }).expect(200);
+      const view = (await call('get', '/sessions', admin).expect(200)).body.find((x: { id: string }) => x.id === s);
+      expect(view).toMatchObject({ code: '2045/2047', endsOn: '2046-08-31', semesters: [{ number: 1, startsOn: '2045-08-15', endsOn: '2045-12-22' }, { number: 2 }] });
+      expect((await h.prisma.auditTrail.findFirstOrThrow({ where: { action: 'settings.semester_edited' }, orderBy: { seq: 'desc' } })).before).toMatchObject({ startsOn: '2045-08-10' });
+
+      expect((await call('post', `/sessions/${s}/remove`, admin, { reason: 'Entered by mistake' }).expect(409)).body.message).toContain('2 semester');
+      const current = await h.prisma.semester.findFirstOrThrow({ where: { isCurrent: true } });
+      expect((await call('post', `/semesters/${current.id}/remove`, admin, { reason: 'Entered by mistake' }).expect(409)).body.message).toContain('current semester');
+      await call('post', `/semesters/${m2}/remove`, admin, { reason: 'Entered by mistake' }).expect(200);
+      await call('post', `/semesters/${m1}/remove`, admin, { reason: 'Entered by mistake' }).expect(200);
+      await call('post', `/sessions/${s}/remove`, admin, { reason: 'Entered by mistake' }).expect(200);
+      expect(await h.prisma.academicSession.count({ where: { id: s } })).toBe(0);
+      expect(await h.prisma.auditTrail.count({ where: { action: { in: ['settings.semester_deleted', 'settings.session_deleted'] } } })).toBeGreaterThanOrEqual(3);
     });
   });
 

@@ -33,6 +33,28 @@ test.describe('admin console: responsive layout and accessibility', () => {
     }
   });
 
+  test('sign-in screens fit every phone: nothing cut off, the chosen department in view', async ({ page }) => {
+    for (const w of [320, 360, 390, 768, 1280]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      for (const q of ['', '?role=cafeteria-operator']) {
+        await page.goto(`${ADMIN_URL}/${q}#/`);
+        await page.getByTestId('login').waitFor();
+        const where = `admin sign-in${q}@${w}`;
+        expect(await layoutProblems(page), `${where} layout`).toEqual([]);
+        for (const id of ['login', 'email', 'password']) {
+          const r = (await page.locator(id === 'login' ? '[data-testid=login]' : `#${id}`).boundingBox())!;
+          expect(r.x + r.width, `${where}: ${id} inside the screen`).toBeLessThanOrEqual(w);
+        }
+        if (q) {
+          const chip = (await page.getByTestId('portal-cafeteria-operator').boundingBox())!;
+          expect(chip.x >= 0 && chip.x + chip.width <= w, `${where}: chosen department visible`).toBe(true);
+        }
+        if (w === 320 || w === 1280) expect(await axe(page), `${where} axe`).toEqual([]);
+        if (w === 360) await page.screenshot({ path: path.join(SHOTS, `admin-login${q ? '-role' : ''}-360.png`) });
+      }
+    }
+  });
+
   test('mobile drawer: opens, shows permitted links, navigates and closes', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await adminUiLogin(page);

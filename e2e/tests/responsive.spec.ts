@@ -36,13 +36,18 @@ test.describe('responsive layout and accessibility (6 widths, wallet + reader)',
   });
 
   test('wallet: sign-in screen', async ({ page }) => {
-    for (const w of [360, 1280]) {
+    for (const w of [320, 360, 1280]) {
       await page.setViewportSize({ width: w, height: 800 });
       await page.goto(`${WALLET}/#/`);
       await page.getByTestId('login').waitFor();
       expect(await layoutProblems(page), `login@${w}`).toEqual([]);
       expect(await axe(page), `login axe@${w}`).toEqual([]);
       await page.screenshot({ path: path.join(SHOTS, `wallet-login-${w}.png`) });
+      await page.getByTestId('go-register').click();
+      await page.getByTestId('go-login').waitFor();
+      expect(await layoutProblems(page), `register@${w}`).toEqual([]);
+      if (w === 320) await page.screenshot({ path: path.join(SHOTS, `wallet-register-${w}.png`), fullPage: true });
+      await page.getByTestId('go-login').click();
     }
   });
 

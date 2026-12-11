@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   API, PASSWORD, activateInWallet, adminApiToken, adminUiLogin, bearer, issueCard, operatorToken, provisionReader, readerVerify, retireCards,
-  student, walletLogin, walletToken,
-} from './helpers';
+  student, walletLogin, walletToken, fillDate } from './helpers';
 
 // Some tests wait up to 40 s for the wallet QR to rotate (each code works once), so allow more than the default 90 s.
 test.describe.configure({ mode: 'serial', timeout: 150_000 });
@@ -180,8 +179,8 @@ test.describe('examination scheduling through the console (real browser, real AP
 
     await page.getByLabel('Course code').fill('csc2202');
     await page.getByLabel('Examination hall').selectOption({ label: 'Examination Hall A (300)' });
-    await page.getByLabel('Starts').fill('2031-03-03T09:00');
-    await page.getByLabel('Ends').fill('2031-03-03T12:00');
+    await fillDate(page, 'Starts', '2031-03-03T09:00');
+    await fillDate(page, 'Ends', '2031-03-03T12:00');
     await page.getByLabel(/Reason/).fill('Senate timetable 2031/1');
     await page.getByTestId('exam-create').click();
     await expect(page.getByText('Scheduled CSC2202')).toBeVisible();
@@ -234,8 +233,8 @@ test.describe('settings through the console (real browser, real API)', () => {
       await expect(page.getByTestId('venues').getByRole('row', { name: new RegExp(code) })).toBeVisible();
 
       await page.getByLabel('Session', { exact: true }).fill('2041/2042');
-      await page.getByLabel('Starts').first().fill('2041-08-01');
-      await page.getByLabel('Ends').first().fill('2042-07-31');
+      await fillDate(page, 'Starts', '2041-08-01');
+      await fillDate(page, 'Ends', '2042-07-31');
       await page.getByLabel('Reason (audited)').nth(2).fill('Plan ahead');
       await page.getByTestId('session-add').click();
       await expect(page.getByTestId('sessions')).toContainText('2041/2042');

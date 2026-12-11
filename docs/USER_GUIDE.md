@@ -57,8 +57,8 @@ Do these steps as the super administrator. Each step needs the one before it.
 
 | # | Where (console menu) | What to do | Why it matters |
 |---|---|---|---|
-| 1 | **Settings → Academic calendar** | Add the academic session (e.g. 2026/2027), add the semester, press **Make current**. | Registration, enrolments, Finance and status records all belong to the *current semester*. Nothing works without one. |
-| 2 | **Settings → Venues** | Add each real place: gates, exam halls, lecture rooms, library, cafeteria, labs (code, name, capacity). | Readers and exams are attached to venues. |
+| 1 | **Settings → Academic calendar** | Add the academic session (e.g. 2026/2027; typing 2026-27 or just 2026 also works), add its semesters, press **Make current**. Dates are typed as **Day**, **Month** and **Year** in separate boxes. Every session and semester has **Edit** (dates, number, name) and **Delete** in its ⋮ menu. | Registration, enrolments, Finance and status records all belong to the *current semester*. Nothing works without one. |
+| 2 | **Settings → Venues** | Add each real place: gates, exam halls, lecture rooms, library, cafeteria, labs (code, name, kind, capacity, optional opening hours). Codes are tidied as you type (`lh 2` → `LH-2`). | Readers and exams are attached to venues. **With opening hours set, cards are refused at that venue outside them** ("… is closed now"); examinations follow their own timetable. |
 | 3 | **Settings → Access policy values** | Set the library fine limit (UGX) and minimum fees % for exam clearance. | Used by the rules. Placeholders until confirmed. |
 | 4 | **Academic structure** | Add **Departments** (code, name, faculty) → **Programmes** (code, name, department, duration) → **Course units** (code, title, department, credit units). | Students belong to a programme; exams and lectures use course units. |
 | 5 | **Hostels** | **Add hostel** (code, name, beds). This also creates the hostel's door venue. | Needed before allocating rooms and installing a hostel door reader. |
@@ -147,7 +147,9 @@ Every list row that you are allowed to change has a **⋮** button (on a wide sc
 | Programme | name, department, duration | no student is on it | rename it |
 | Course unit | title, department, credit units | no enrolments, exams or lectures | rename it |
 | Hostel | name, beds | it never had a resident | rename it |
-| Venue | name, capacity, opening hours | no readers, exams, lectures, hostel or access history | rename it |
+| Venue | name, kind, capacity, opening hours | no readers, exams, lectures, hostel or access history | rename it |
+| Academic session | name (e.g. 2026/2027), start and end dates (its semesters must still fit) | it has no semesters and is not current | edit it |
+| Semester | number, start and end dates (inside the session, no overlap) | it is not current and has no enrolments, exams or student status records | edit its dates |
 | Lecture | room, day, times (clash-checked) | (Remove, as before) | |
 | Examination | hall, start, end (before anyone is admitted; the entry window moves with it; a new hall clears seats) | (Cancel, as before) | |
 | Library loan | item, title, due date (overdue status recalculated) | (Mark returned) | |

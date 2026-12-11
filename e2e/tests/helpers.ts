@@ -1,8 +1,19 @@
 import { createHmac, createHash, randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 export const API = 'http://localhost:4000/api/v1';
+
+/** Types a date (YYYY-MM-DD, or YYYY-MM-DDTHH:MM) into a Day / Month / Year DateField, key by key like a person. */
+export async function fillDate(scope: Page | Locator, label: string, value: string) {
+  const [date, time] = value.split('T');
+  const [y, m, d] = date!.split('-');
+  const group = scope.getByRole('group', { name: label, exact: true }).first();
+  await group.getByLabel(`${label}: day`).pressSequentially(String(Number(d)));
+  await group.getByLabel(`${label}: month`).selectOption(String(Number(m)));
+  await group.getByLabel(`${label}: year`).pressSequentially(y!);
+  if (time) await group.getByLabel(`${label}: time`).fill(time);
+}
 export const WALLET = 'http://localhost:3001';
 export const READER = 'http://localhost:3002';
 export const PASSWORD = 'Demo-Password-2026!';
@@ -121,7 +132,11 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       // links inside a sentence are exempt from the 44px rule (WCAG 2.5.8 inline exception); controls are not
       const inline = el.tagName === 'A' && !!el.closest('p');
       if (r.height < 43.5 && !inline) problems.push(`target too short (${Math.round(r.height)}px): ${label}`);
-      if (r.right > window.innerWidth + 1 || r.left < -1) problems.push(`target off-screen: ${label}`);
+      // a control scrolled out of a horizontally scrolling row (e.g. the department chips) is reachable by swiping that row
+      const scroller = (() => { for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return p; return null; })();
+      const sr = scroller?.getBoundingClientRect();
+      const inScroller = !!sr && sr.left >= -1 && sr.right <= window.innerWidth + 1;
+      if (!inScroller && (r.right > window.innerWidth + 1 || r.left < -1)) problems.push(`target off-screen: ${label}`);
       if (r.width < 43.5 && !inline) problems.push(`target too narrow (${Math.round(r.width)}px): ${label}`);
     }
     return problems;

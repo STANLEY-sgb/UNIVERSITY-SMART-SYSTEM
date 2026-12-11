@@ -1,4 +1,4 @@
-import { Banner, Button, Card, DataTable, Field, Modal, Pager, RowActions, Skeleton, StatusChip } from '@kiu/ui';
+import { Banner, Button, Card, DataTable, Field, Modal, Pager, RowActions, Skeleton, StatusChip, DateField } from '@kiu/ui';
 import { CalendarClock, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api';
@@ -57,8 +57,8 @@ export function Exams({ me }: { me: Me }) {
                   {(halls.data ?? []).map((h) => <option key={h.code} value={h.code}>{h.name}{h.capacity ? ` (${h.capacity})` : ''}</option>)}
                 </select>
               </div>
-              <div className="kiu-field" style={{ flex: '1 1 190px' }}><label htmlFor="x-start">Starts</label><input id="x-start" className="kiu-input" type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} /></div>
-              <div className="kiu-field" style={{ flex: '1 1 190px' }}><label htmlFor="x-end">Ends</label><input id="x-end" className="kiu-input" type="datetime-local" value={form.endsAt} min={form.startsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} /></div>
+              <div style={{ flex: '1 1 260px' }}><DateField id="x-start" label="Starts" withTime value={form.startsAt} onChange={(v) => setForm((cur) => ({ ...cur, startsAt: v }))} /></div>
+              <div style={{ flex: '1 1 260px' }}><DateField id="x-end" label="Ends" withTime value={form.endsAt} onChange={(v) => setForm((cur) => ({ ...cur, endsAt: v }))} /></div>
             </div>
             <div className="kiu-row" style={{ alignItems: 'flex-end' }}>
               <div style={{ flex: '1 1 260px' }}><Field id="x-reason" label="Reason / reference (audited)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Timetable approved by senate" /></div>

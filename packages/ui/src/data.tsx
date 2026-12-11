@@ -44,13 +44,17 @@ export function Pager({ page, totalPages, total, onPage }: { page: number; total
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // Parents usually pass a new onClose function on every render. Reading it through a ref keeps the effect below to
+  // open/close only; re-running it on each keystroke used to pull the cursor back to the first field.
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     ref.current?.querySelector<HTMLElement>('input, textarea, select, button:not([data-close])')?.focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
       if (e.key === 'Tab' && ref.current) {
         const f = [...ref.current.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')].filter((x) => !x.hasAttribute('disabled'));
         if (f.length === 0) return;
@@ -61,7 +65,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     };
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('keydown', key); document.body.style.overflow = prev; opener?.focus?.(); };
-  }, [onClose]);
+  }, []);
   return (
     <div className="kiu-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} className="kiu-modal kiu-pop" role="dialog" aria-modal="true" aria-labelledby={titleId} style={wide ? { maxWidth: 820 } : undefined}>

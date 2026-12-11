@@ -56,6 +56,12 @@ export function Login({ onDone }: { onDone: () => void }) {
   const [confirm, setConfirm] = useState('');
   const [portal, setPortal] = useState(initialPortal);
   useRoleTheme(portal === 'brand' ? null : portal);
+  // A department chosen by link or remembered from last time may sit past the edge of a phone screen: bring it into view.
+  const portalsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = portalsRef.current; const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && chip) row.scrollLeft = Math.max(0, chip.offsetLeft - row.offsetLeft - 8);
+  }, [portal]);
   const choosePortal = (slug: string) => {
     setPortal(slug);
     try { localStorage.setItem(PORTAL_KEY, slug); } catch { /* not remembered in private mode */ }
@@ -150,12 +156,15 @@ export function Login({ onDone }: { onDone: () => void }) {
   return (
     <AuthLayout portal={portal} title="Staff sign-in" subtitle={portal === 'brand' ? 'One sign-in for every office. Choose your department to see its workspace colours.' : roleTheme(portal).scope}>
       <Card className="kiu-stack kiu-auth-card">
-        <div className="kiu-portals" role="group" aria-label="Department portal" data-testid="portals">
-          {['brand', ...STAFF_ROLE_SLUGS].map((s) => (
-            <button key={s} type="button" data-role={s} aria-pressed={portal === s} onClick={() => choosePortal(s)} data-testid={`portal-${s}`}>
-              <i aria-hidden />{s === 'brand' ? 'All staff' : roleTheme(s).name}
-            </button>
-          ))}
+        <div className="kiu-portal-pick">
+          <span id="portal-label">Your department <small aria-hidden>Swipe for more →</small></span>
+          <div className="kiu-portals" role="group" aria-labelledby="portal-label" data-testid="portals" ref={portalsRef}>
+            {['brand', ...STAFF_ROLE_SLUGS].map((s) => (
+              <button key={s} type="button" data-role={s} aria-pressed={portal === s} onClick={() => choosePortal(s)} data-testid={`portal-${s}`}>
+                <i aria-hidden />{s === 'brand' ? 'All staff' : roleTheme(s).name}
+              </button>
+            ))}
+          </div>
         </div>
         <form className="kiu-stack" onSubmit={submit}>
           <Field id="email" label="Staff email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
