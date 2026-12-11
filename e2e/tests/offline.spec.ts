@@ -91,4 +91,16 @@ test.describe('offline', () => {
     const audit = await (await request.get(`${API}/audit?pageSize=100`, { headers: bearer(await adminApiToken(request)) })).json();
     expect(audit.data.filter((a: { reason?: string }) => a.reason === reason)).toHaveLength(1); // applied once, however often it was sent
   });
+
+  test("online but the server does not answer: the sign-in retries once, then says the server is unreachable (not \"offline\")", async ({ page }) => {
+    let attempts = 0;
+    await page.route("**/api/v1/auth/login", (r) => { attempts++; return r.abort("connectionfailed"); });
+    await page.goto(ADMIN_URL);
+    await page.getByLabel("Staff email").fill("anyone@kiu-demo.test");
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByTestId("login").click();
+    await expect(page.getByText(/Could not reach the KIU server. Your internet connection is working/)).toBeVisible();
+    await expect(page.getByText(/You are offline/)).toHaveCount(0);
+    expect(attempts).toBe(2);
+  });
 });

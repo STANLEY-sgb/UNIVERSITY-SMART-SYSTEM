@@ -77,8 +77,12 @@ function createNet() {
 export const net = createNet();
 export const useNet = (): NetState => useSyncExternalStore(net.subscribe, net.get, net.get);
 
-/** fetch() rejects (TypeError) only when the server could not be reached at all. */
-export const isNetworkFailure = (e: unknown) => e instanceof TypeError || (e instanceof DOMException && e.name === 'AbortError');
+/** fetch() rejects (TypeError) only when the server could not be reached at all; a timed-out request counts too. */
+export const isNetworkFailure = (e: unknown) => e instanceof TypeError || (e instanceof DOMException && (e.name === 'AbortError' || e.name === 'TimeoutError'));
+
+/** The device has a connection, so a failure means the KIU server (or the route to it) did not answer, not that we are offline. */
+const deviceOnline = () => typeof navigator === 'undefined' || navigator.onLine;
+const UNREACHABLE = 'Could not reach the KIU server. Your internet connection is working, but the server did not answer in time (a slow or unstable network). Please try again in a moment.';
 
 export const newIdempotencyKey = () =>
   (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, '');
@@ -97,7 +101,7 @@ export function OfflineBar({ onSync, onDismiss, offlineNote }: { onSync: () => v
   return (
     <div className="kiu-offline" role="status" aria-live="polite" data-testid="offline-bar" data-online={s.online} data-pending={s.pending}>
       {!s.online && (
-        <p><CloudOff size={18} aria-hidden /> <span><strong>You're offline.</strong> {s.savedAt ? `Showing information saved on this device (${time(s.savedAt)}).` : 'Showing what is saved on this device.'} {offlineNote}</span></p>
+        <p><CloudOff size={18} aria-hidden /> <span><strong>{deviceOnline() ? 'The KIU server is not answering right now.' : "You're offline."}</strong> {s.savedAt ? `Showing information saved on this device (${time(s.savedAt)}).` : 'Showing what is saved on this device.'} {offlineNote}</span></p>
       )}
       {(s.pending > 0 || s.syncing) && (
         <p>
@@ -146,10 +150,18 @@ export function createOfflineClient(o: {
   const cacheable = (path: string) => !path.startsWith('/assistant') && (o.cacheable?.(path) ?? true);
   const cacheKey = (path: string) => (path === '/auth/me' ? 'me' : owner ? `${owner}|${path}` : null);
 
+  const sendRetrying = async (method: string, path: string, body: unknown, headers: Record<string, string>) => {
+    try { return await o.send(method, path, body, headers); } catch (e) {
+      // writes carry an Idempotency-Key, so a resend can never apply a change twice
+      if (!isNetworkFailure(e) || !deviceOnline()) throw e;
+      await new Promise((r) => setTimeout(r, 1200));
+      return o.send(method, path, body, headers);
+    }
+  };
   const fetchWithRefresh = async (method: string, path: string, body: unknown, headers: Record<string, string> = {}) => {
-    let res = await o.send(method, path, body, headers);
+    let res = await sendRetrying(method, path, body, headers);
     // access tokens are short-lived: rotate once on an expired token
-    if (res.status === 401 && !path.startsWith('/auth/') && (await o.refresh())) res = await o.send(method, path, body, headers);
+    if (res.status === 401 && !path.startsWith('/auth/') && (await o.refresh())) res = await sendRetrying(method, path, body, headers);
     return res;
   };
   const parse = async (res: Response) => {
@@ -174,7 +186,7 @@ export function createOfflineClient(o: {
         const hit = key ? await store.get<Cached>('cache', key) : undefined;
         if (hit && Date.now() - hit.at < o.maxAgeMs) { net.unreachable(hit.at); return hit.data as T; }
         net.unreachable();
-        throw o.offlineError('You are offline, and this has not been saved on this device yet. Open it once while online and it will be available offline next time.');
+        throw o.offlineError(deviceOnline() ? UNREACHABLE : 'You are offline, and this has not been saved on this device yet. Open it once while online and it will be available offline next time.');
       }
       net.reached();
       const data = await parse(res);
@@ -194,7 +206,7 @@ export function createOfflineClient(o: {
         await counts();
         return QUEUED as T;
       }
-      throw o.offlineError('You are offline. This action needs a connection to the server; please try again when you are back online.');
+      throw o.offlineError(deviceOnline() ? UNREACHABLE : 'You are offline. This action needs a connection to the server; please try again when you are back online.');
     }
     net.reached();
     return (await parse(res)) as T;

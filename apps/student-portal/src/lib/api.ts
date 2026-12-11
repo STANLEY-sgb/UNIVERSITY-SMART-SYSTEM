@@ -14,12 +14,16 @@ export class ApiError extends Error {
 
 const csrf = () => document.cookie.split('; ').find((c) => c.startsWith('kiu_csrf='))?.split('=')[1] ?? '';
 
+const REQUEST_TIMEOUT_MS = 20_000;
+
 async function raw(method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<Response> {
   const unsafe = method !== 'GET';
   return fetch(`${BASE_URL}/api/v1${path}`, {
     method, credentials: 'include',
     headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(unsafe ? { 'X-CSRF-Token': csrf() } : {}), ...extra },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    // a server that does not answer within 20 s is treated as unreachable (the client retries once)
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 }
 
